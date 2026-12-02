@@ -1,0 +1,3393 @@
+<!DOCTYPE html>
+<!-- index.html - GitHub Root Entrypoint | Update 17.0: Survival Overhaul & Third-Person Edition -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voxel Sandbox 17.0 - Survival Overhaul</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: monospace; }
+    #canvas-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+
+    #crosshair {
+      position: absolute; top: 50%; left: 50%; width: 16px; height: 16px;
+      margin-left: -8px; margin-top: -8px; pointer-events: none; z-index: 10;
+    }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.95); }
+    #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+    #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+
+    #sniper-scope {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; display: none; z-index: 15;
+      background: radial-gradient(circle at center, transparent 32%, rgba(0,0,0,0.95) 34%);
+    }
+    #sniper-scope::before { content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.6); }
+    #sniper-scope::after { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 100%; background: rgba(255,255,255,0.6); }
+
+    #fluid-tint {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 8; opacity: 0; transition: opacity 0.15s;
+    }
+    #hurt-flash {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 9; opacity: 0; transition: opacity 0.12s ease-out;
+      background: radial-gradient(circle at center, transparent 45%, rgba(220, 38, 38, 0.55) 100%);
+    }
+
+    #blocker {
+      position: absolute; width: 100%; height: 100%; background: rgba(0,0,0,0.85);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; z-index: 100; cursor: pointer; text-align: center;
+    }
+    #blocker h1 { font-size: 32px; margin-bottom: 10px; color: #f59e0b; text-shadow: 0 0 12px #d97706; }
+    #blocker p { font-size: 13px; line-height: 1.8; color: #cbd5e1; }
+
+    #hud {
+      position: absolute; top: 12px; left: 12px; color: #fff; z-index: 10;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.15);
+      padding: 10px 14px; border-radius: 6px; line-height: 1.45; font-size: 12px; pointer-events: none;
+    }
+    .bar-bg {
+      width: 145px; height: 9px; background: #334155; border-radius: 5px; overflow: hidden;
+      border: 1px solid #000; margin-top: 2px;
+    }
+    #health-bar-fill { width: 100%; height: 100%; background: #ef4444; transition: width 0.1s linear; }
+    #armor-bar-fill  { width: 0%; height: 100%; background: #38bdf8; transition: width 0.15s linear; }
+    #hunger-bar-fill { width: 100%; height: 100%; background: #d97706; transition: width 0.1s linear; }
+    #sat-bar-fill    { width: 100%; height: 100%; background: #facc15; transition: width 0.1s linear; }
+
+    #ammo-hud {
+      margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.2);
+      font-size: 13px; font-weight: bold; color: #facc15;
+    }
+
+    #effects-hud {
+      margin-top: 5px; display: flex; flex-direction: column; gap: 2px; font-size: 11px;
+    }
+    .effect-badge {
+      padding: 2px 6px; border-radius: 4px; background: rgba(147, 51, 234, 0.35);
+      border: 1px solid #a855f7; color: #f3e8ff; width: fit-content;
+    }
+
+    #boss-bar-container {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+      width: 380px; display: none; flex-direction: column; align-items: center; z-index: 20;
+    }
+    #boss-name { font-weight: bold; font-size: 13px; color: #d8b4fe; text-shadow: 0 0 8px #a855f7; margin-bottom: 4px; }
+    #boss-bar-bg { width: 100%; height: 14px; background: #2e1065; border: 2px solid #a855f7; border-radius: 4px; overflow: hidden; }
+    #boss-bar-fill { width: 100%; height: 100%; background: #c084fc; transition: width 0.1s linear; }
+
+    #mining-progress-container {
+      position: absolute; top: 55%; left: 50%; transform: translate(-50%, 0);
+      width: 110px; height: 6px; background: rgba(0,0,0,0.6); border: 1px solid #fff;
+      display: none; z-index: 10; border-radius: 3px; overflow: hidden;
+    }
+    #mining-progress-fill { width: 0%; height: 100%; background: #eab308; }
+
+    #sleep-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: #000; opacity: 0; pointer-events: none; z-index: 300;
+      transition: opacity 1s ease-in-out;
+    }
+
+    #replay-hud {
+      position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9); border: 2px solid #a855f7; border-radius: 8px;
+      padding: 12px 20px; display: none; align-items: center; gap: 16px; z-index: 350; color: #fff;
+    }
+    .replay-btn {
+      padding: 6px 14px; background: #9333ea; color: #fff; border: none; border-radius: 4px;
+      cursor: pointer; font-family: monospace; font-size: 12px; font-weight: bold;
+    }
+    .replay-btn:hover { background: #a855f7; }
+
+    #hotbar {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 4px; z-index: 20; background: rgba(15, 23, 42, 0.85);
+      padding: 5px; border-radius: 8px; border: 2px solid #334155;
+    }
+    .slot {
+      width: 44px; height: 44px; background: #1e293b; border: 2px solid #475569;
+      border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; font-size: 10px; position: relative; cursor: grab;
+    }
+    .slot:hover { border-color: #94a3b8; }
+    .slot.active { border-color: #facc15; box-shadow: 0 0 10px #facc15; background: #334155; }
+    .slot.enchanted { box-shadow: inset 0 0 10px rgba(192, 132, 252, 0.85); border-color: #c084fc; }
+    .slot.drag-over { border-color: #38bdf8; background: #1e3a5f; }
+    .slot .count { position: absolute; bottom: 2px; right: 4px; font-size: 10px; color: #facc15; font-weight: bold; }
+    .slot .ench-tag { position: absolute; top: 1px; left: 3px; font-size: 8px; color: #e879f9; font-weight: bold; }
+    .slot-icon-canvas { width: 28px; height: 28px; image-rendering: pixelated; border-radius: 2px; }
+    .slot-label { font-size: 8px; color: #64748b; text-transform: uppercase; margin-bottom: 1px; }
+
+    #drag-ghost {
+      position: fixed; pointer-events: none; z-index: 9999; display: none;
+      width: 44px; height: 44px; background: rgba(30, 41, 59, 0.9);
+      border: 2px dashed #facc15; border-radius: 4px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transform: translate(-50%, -50%);
+    }
+
+    #inventory-modal, #furnace-modal, #trade-modal, #chest-modal, #brewing-modal, #enchant-modal {
+      display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: #0f172a; border: 3px solid #475569; padding: 18px 22px; z-index: 200;
+      box-shadow: 0 0 40px rgba(0,0,0,0.9); border-radius: 8px; color: #fff;
+    }
+    .modal-body { display: flex; gap: 24px; }
+    .inv-column { display: flex; flex-direction: column; gap: 10px; }
+    .top-inv-row { display: flex; gap: 16px; align-items: flex-start; }
+    .armor-panel { display: flex; flex-direction: column; gap: 4px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; }
+    .craft-section { display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; }
+    .grid3x3 { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; }
+    .arrow { font-size: 24px; font-weight: bold; color: #facc15; }
+    .inv-grid { display: grid; grid-template-columns: repeat(9, 44px); gap: 4px; }
+    .section-title { font-weight: bold; font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+
+    #creative-search-bar {
+      width: 100%; padding: 6px 10px; background: #1e293b; border: 1px solid #475569;
+      color: #fff; font-family: monospace; font-size: 12px; border-radius: 4px; margin-bottom: 6px;
+    }
+    #creative-catalog {
+      display: grid; grid-template-columns: repeat(9, 44px); gap: 4px; max-height: 220px;
+      overflow-y: auto; background: rgba(0,0,0,0.25); padding: 6px; border-radius: 4px;
+    }
+
+    .recipe-column {
+      width: 280px; background: rgba(0,0,0,0.35); border-left: 2px solid #334155;
+      padding-left: 16px; display: flex; flex-direction: column; gap: 8px;
+      max-height: 460px; overflow-y: auto;
+    }
+    .recipe-card {
+      background: #1e293b; border: 1px solid #475569; border-radius: 6px; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .recipe-header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: bold; color: #facc15; }
+    .recipe-mini-grid {
+      display: grid; grid-template-columns: repeat(3, 16px); gap: 2px; background: #0f172a;
+      padding: 3px; border-radius: 3px; width: fit-content;
+    }
+    .mini-cell { width: 16px; height: 16px; background: #334155; border-radius: 2px; }
+    .auto-fill-btn {
+      padding: 3px 8px; background: #2563eb; color: #fff; border: none; border-radius: 3px;
+      cursor: pointer; font-family: monospace; font-size: 10px; align-self: flex-end;
+    }
+    .auto-fill-btn:hover { background: #3b82f6; }
+
+    .trade-row {
+      display: flex; align-items: center; gap: 14px; background: #1e293b;
+      padding: 8px 12px; border-radius: 6px; border: 1px solid #475569;
+    }
+    .trade-btn {
+      padding: 5px 10px; background: #10b981; color: #fff; border: none; border-radius: 4px;
+      cursor: pointer; font-family: monospace; font-size: 11px; font-weight: bold;
+    }
+    .trade-btn:hover { background: #059669; }
+    .furnace-layout { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 10px 0; }
+
+    .egg-exchange-box {
+      margin-top: 12px; padding-top: 12px; border-top: 2px solid #a855f7;
+      background: rgba(88, 28, 135, 0.25); padding: 10px; border-radius: 6px;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<div id="sleep-overlay"></div>
+<div id="sniper-scope"></div>
+<div id="fluid-tint"></div>
+<div id="hurt-flash"></div>
+
+<div id="drag-ghost">
+  <canvas class="slot-icon-canvas" id="ghost-canvas" width="16" height="16"></canvas>
+  <span class="count" id="ghost-count" style="color: #facc15; font-size: 10px; font-weight: bold;"></span>
+</div>
+
+<div id="boss-bar-container">
+  <div id="boss-name">Ender Dragon (Crystals: <span id="crystal-count">12</span>/12)</div>
+  <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+</div>
+
+<div id="replay-hud">
+  <div><strong>END ISLAND BATTLE REPLAY</strong> &bull; Frame: <span id="replay-frame-text">0</span></div>
+  <button class="replay-btn" onclick="skipReplay()">SKIP REPLAY</button>
+</div>
+
+<div id="blocker">
+  <h1>VOXEL SURVIVAL 17.0: SURVIVAL OVERHAUL</h1>
+  <p>
+    [CLICK ANYWHERE TO START]<br><br>
+    [WASD] Walk / Swim &bull; [SPACE] Jump / Swim Up &bull; [P] Toggle Third-Person Steve Camera<br>
+    [SHIFT + C] Creative Mode &bull; [Double-Tap SPACE] Fly / Unfly &bull; [Z] Fly Down<br>
+    [Left-Click] Shoot / Mine &bull; [Right-Click] Eat Food / Drink Potion / Sleep (Sets Respawn) / Trade<br>
+    [R] Reload &bull; [Q] Drop Item &bull; [E] Inventory &bull; [T] Toggle Daylight &bull; [ESC] Close / Pause
+  </p>
+</div>
+
+<div id="crosshair"></div>
+<div id="mining-progress-container"><div id="mining-progress-fill"></div></div>
+
+<div id="hud">
+  <div>Mode: <strong id="hud-mode" style="color: #4ade80;">Survival</strong> | View: <strong id="hud-view" style="color: #38bdf8;">1st Person</strong> | Dim: <strong id="hud-dim" style="color: #38bdf8;">Overworld</strong></div>
+  <div>XYZ: <strong id="hud-coords" style="color: #38bdf8;">0.0, 0.0, 0.0</strong> | Spawn: <strong id="hud-spawn" style="color: #cbd5e1;">0, 0</strong></div>
+  <div>Time: <strong id="hud-time" style="color: #facc15;">Day (12:00)</strong> (<span id="hud-daylight" style="color:#4ade80;">Cycle ON</span>) | Biome: <strong id="hud-biome" style="color: #4ade80;">Plains</strong></div>
+  <div style="margin-top: 3px;">HP: <span id="hp-val">100/100</span></div>
+  <div class="bar-bg"><div id="health-bar-fill"></div></div>
+  <div style="margin-top: 3px;">Hunger: <span id="hunger-val" style="color: #f59e0b;">10.0/10</span> | Sat: <span id="sat-val" style="color: #facc15;">50.0/50</span></div>
+  <div class="bar-bg"><div id="hunger-bar-fill"></div></div>
+  <div class="bar-bg" style="height: 5px; margin-top: 1px;"><div id="sat-bar-fill"></div></div>
+  <div style="margin-top: 3px;">DEF: <span id="armor-val" style="color: #38bdf8;">0%</span></div>
+  <div class="bar-bg"><div id="armor-bar-fill"></div></div>
+  <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
+    Equipped: <strong id="held-item-label" style="color:#facc15;">Iron Sword</strong>
+  </div>
+  <div id="ammo-hud">AMMO: <span id="ammo-clip">--</span> / <span id="ammo-reserve">--</span></div>
+  <div id="effects-hud"></div>
+  <div id="hud-mobs" style="color: #ef4444; font-size: 11px; margin-top: 2px;">Threats: None</div>
+  <div id="hud-dmg-source" style="color: #fca5a5; font-size: 11px; margin-top: 2px; display: none;"></div>
+</div>
+
+<div id="hotbar"></div>
+
+<!-- INVENTORY MODAL -->
+<div id="inventory-modal">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+    <strong style="font-size: 14px; color: #facc15;" id="inv-title">ARMOR, 3x3 BENCH & STORAGE</strong>
+    <button class="trade-btn" style="background:#ef4444; padding:3px 8px;" onclick="toggleInventory()">CLOSE [E / ESC]</button>
+  </div>
+
+  <div id="creative-panel" style="display: none; margin-bottom: 10px;">
+    <input type="text" id="creative-search-bar" placeholder="Search any block, food, sword, pickaxe, potion, gun or item..." oninput="filterCreativeCatalog()">
+    <div id="creative-catalog"></div>
+  </div>
+
+  <div class="modal-body" id="survival-inv-body">
+    <div class="inv-column">
+      <div class="top-inv-row">
+        <div class="armor-panel">
+          <div class="section-title" style="color: #38bdf8;">Armor</div>
+          <div class="slot" id="armor-slot-0"><span class="slot-label">HELM</span></div>
+          <div class="slot" id="armor-slot-1"><span class="slot-label">CHEST</span></div>
+          <div class="slot" id="armor-slot-2"><span class="slot-label">LEGS</span></div>
+          <div class="slot" id="armor-slot-3"><span class="slot-label">BOOTS</span></div>
+        </div>
+
+        <div>
+          <div class="section-title">3x3 Bench</div>
+          <div class="craft-section">
+            <div class="grid3x3" id="crafting-grid"></div>
+            <div class="arrow">➔</div>
+            <div>
+              <div class="slot" id="craft-result-slot" onclick="claimCraftedItem()" style="width: 52px; height: 52px; border-color: #facc15; background: #334155; cursor: pointer;"></div>
+              <div style="text-align: center; font-size: 9px; color: #94a3b8; margin-top: 4px;">RESULT</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Storage (27 Slots)</div>
+      <div class="inv-grid" id="inv-grid-container"></div>
+      <div class="section-title">Hotbar (9 Slots)</div>
+      <div class="inv-grid" id="modal-hotbar-container" style="grid-template-columns: repeat(9, 44px);"></div>
+    </div>
+
+    <div class="recipe-column">
+      <div class="section-title" style="color: #38bdf8;">Recipe Book</div>
+      <div id="recipe-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- BREWING STAND MODAL -->
+<div id="brewing-modal">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+    <strong style="font-size: 14px; color: #f43f5e;">BREWING STAND (NETHER ALCHEMY)</strong>
+    <button class="trade-btn" style="background:#ef4444; padding:3px 8px;" onclick="closeBrewingUI()">CLOSE [ESC]</button>
+  </div>
+  <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 10px;">Requires <strong>Blaze Powder</strong> (from Blaze Rods) + Nether Reagent:</div>
+  <div style="display: flex; flex-direction: column; gap: 8px;" id="brewing-list"></div>
+</div>
+
+<!-- ENCHANTING TABLE MODAL -->
+<div id="enchant-modal">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+    <strong style="font-size: 14px; color: #c084fc;">ENCHANTING TABLE (ARCANE INFUSION)</strong>
+    <button class="trade-btn" style="background:#ef4444; padding:3px 8px;" onclick="closeEnchantUI()">CLOSE [ESC]</button>
+  </div>
+  <div style="font-size: 12px; color: #e2e8f0; margin-bottom: 10px;">Target Held Item: <strong id="enchant-target-label" style="color: #facc15;">None</strong></div>
+  <div style="display: flex; flex-direction: column; gap: 8px;" id="enchant-list"></div>
+</div>
+
+<!-- VILLAGER TRADE & DRAGON EGG INFINITE EMERALD MODAL -->
+<div id="trade-modal">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+    <strong style="font-size: 14px; color: #10b981;">VILLAGER TRADING POST</strong>
+    <button class="trade-btn" style="background:#ef4444; padding:3px 8px;" onclick="closeTradeUI()">CLOSE [ESC]</button>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px;" id="trade-list"></div>
+
+  <!-- Legendary Dragon Egg Infinite Emerald Exchange -->
+  <div class="egg-exchange-box">
+    <div style="font-weight: bold; color: #e879f9; font-size: 12px; margin-bottom: 6px;">LEGENDARY DRAGON EGG TRIBUTE (INFINITE EMERALDS)</div>
+    <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 8px;">
+      Requires 1 <strong>Dragon Egg</strong> in inventory (Egg is kept or empowers infinite tributes!).<br>
+      Select Emeralds (1–64): <strong id="egg-slider-val" style="color: #10b981; font-size: 13px;">32</strong>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <input type="range" id="egg-emerald-slider" min="1" max="64" value="32" style="flex: 1; cursor: pointer;" oninput="document.getElementById('egg-slider-val').textContent = this.value">
+      <button class="trade-btn" style="background: #9333ea;" onclick="claimDragonEggEmeralds()">CLAIM EMERALDS</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHEST STORAGE & LOOT MODAL -->
+<div id="chest-modal">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+    <strong style="font-size: 14px; color: #facc15;" id="chest-title">CHEST STORAGE</strong>
+    <span style="font-size: 11px; color: #94a3b8;">DRAG or SHIFT+CLICK to transfer &bull; [E / ESC] Close</span>
+    <button class="trade-btn" style="background:#ef4444; padding:3px 8px;" onclick="closeChestUI()">CLOSE [ESC]</button>
+  </div>
+  <div class="inv-column">
+    <div class="section-title" style="color: #facc15;">Chest (27 Slots)</div>
+    <div class="inv-grid" id="chest-grid-container" style="grid-template-columns: repeat(9, 44px);"></div>
+    <div class="section-title">Your Storage (27 Slots)</div>
+    <div class="inv-grid" id="chest-player-inv-container" style="grid-template-columns: repeat(9, 44px);"></div>
+    <div class="section-title">Your Hotbar (9 Slots)</div>
+    <div class="inv-grid" id="chest-player-hotbar-container" style="grid-template-columns: repeat(9, 44px);"></div>
+  </div>
+</div>
+
+<!-- FURNACE MODAL -->
+<div id="furnace-modal">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+    <strong style="font-size: 14px; color: #f97316;">FURNACE (Smelt Sand with Coal / Cook Meat)</strong>
+    <button class="trade-btn" style="background:#ef4444; padding:3px 8px;" onclick="closeFurnaceUI()">CLOSE [ESC]</button>
+  </div>
+  <div class="furnace-layout">
+    <div style="font-size: 11px; color: #cbd5e1;">SMELT SAND ➔ GLASS</div>
+    <button class="auto-fill-btn" onclick="smeltItem()" style="padding: 6px 14px; font-size: 11px;">SMELT 1 GLASS (1 Sand + 1 Coal)</button>
+    <div style="font-size: 11px; color: #cbd5e1; margin-top: 6px;">COOK RAW MEAT ➔ COOKED (+4 Hunger, +4 Sat)</div>
+    <button class="auto-fill-btn" onclick="cookFoodItem()" style="padding: 6px 14px; font-size: 11px; background: #d97706;">COOK 1 RAW MEAT (1 Raw Beef/Mutton/Chicken + 1 Coal)</button>
+  </div>
+</div>
+
+<div id="canvas-container"></div>
+<script>
+
+// --- 1. PROCEDURAL 16x16 TEXTURE GENERATOR (BLOCKS, ITEMS, FOODS & MOBS) ---
+const TextureFactory = {
+  cache: {},
+  createCanvasTexture(id) {
+    if (this.cache[id]) return this.cache[id];
+    const canvas = document.createElement('canvas');
+    canvas.width = 16; canvas.height = 16;
+    const ctx = canvas.getContext('2d');
+    const fillRandomGrain = (baseR, baseG, baseB, variance, alpha = 255) => {
+      const img = ctx.createImageData(16, 16);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = (Math.random() - 0.5) * variance;
+        img.data[i] = Math.max(0, Math.min(255, baseR + v));
+        img.data[i + 1] = Math.max(0, Math.min(255, baseG + v));
+        img.data[i + 2] = Math.max(0, Math.min(255, baseB + v));
+        img.data[i + 3] = alpha;
+      }
+      ctx.putImageData(img, 0, 0);
+    };
+
+    const drawSword = (bladeHex, edgeHex, hiltHex) => {
+      ctx.fillStyle = bladeHex;
+      for (let i = 0; i < 9; i++) ctx.fillRect(11 - i, 2 + i, 3, 3);
+      ctx.fillStyle = edgeHex;
+      for (let i = 0; i < 8; i++) ctx.fillRect(12 - i, 2 + i, 1, 1);
+      ctx.fillStyle = hiltHex;
+      ctx.fillRect(3, 9, 5, 2); ctx.fillRect(5, 11, 2, 3); ctx.fillRect(2, 12, 3, 3);
+    };
+
+    const drawPickaxe = (headHex, shineHex) => {
+      ctx.fillStyle = '#78350f';
+      for (let i = 0; i < 9; i++) ctx.fillRect(3 + i, 12 - i, 2, 2);
+      ctx.fillStyle = headHex;
+      ctx.fillRect(4, 2, 8, 2); ctx.fillRect(10, 3, 3, 2); ctx.fillRect(12, 4, 2, 8);
+      ctx.fillStyle = shineHex;
+      ctx.fillRect(5, 2, 6, 1); ctx.fillRect(13, 5, 1, 5);
+    };
+
+    const drawPotion = (liquidHex, glowHex) => {
+      ctx.fillStyle = '#78350f'; ctx.fillRect(7, 2, 2, 2);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(6, 4, 4, 2);
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.5)'; ctx.fillRect(4, 6, 8, 8);
+      ctx.fillStyle = liquidHex; ctx.fillRect(5, 7, 6, 6);
+      ctx.fillStyle = glowHex; ctx.fillRect(6, 8, 2, 3);
+    };
+
+    switch (id) {
+      case 'grass_top': fillRandomGrain(74, 222, 128, 25); break;
+      case 'grass_side':
+        fillRandomGrain(125, 85, 50, 25);
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(0, 0, 16, 4);
+        for (let x = 0; x < 16; x++) if (Math.random() > 0.4) { ctx.fillStyle = '#22c55e'; ctx.fillRect(x, 4, 1, Math.floor(Math.random()*3)+1); }
+        break;
+      case 'dirt': fillRandomGrain(115, 75, 45, 30); break;
+      case 'stone': fillRandomGrain(125, 128, 132, 35); break;
+      case 'cobblestone':
+        fillRandomGrain(110, 110, 115, 35); ctx.fillStyle = '#374151';
+        ctx.strokeRect(1, 1, 6, 5); ctx.strokeRect(8, 2, 7, 5); ctx.strokeRect(3, 8, 8, 6);
+        break;
+      case 'crafting_table':
+        fillRandomGrain(180, 135, 80, 20); ctx.fillStyle = '#78350f'; ctx.strokeRect(1.5, 1.5, 13, 13);
+        ctx.fillRect(4, 4, 8, 8); ctx.fillStyle = '#d97706'; ctx.fillRect(6, 6, 4, 4);
+        break;
+      case 'chest':
+        fillRandomGrain(160, 110, 50, 20); ctx.fillStyle = '#451a03'; ctx.strokeRect(1.5, 1.5, 13, 13);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(7, 6, 2, 4);
+        break;
+      case 'bastion_chest':
+        fillRandomGrain(38, 38, 42, 20); ctx.fillStyle = '#eab308'; ctx.strokeRect(1.5, 1.5, 13, 13);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(7, 5, 2, 5);
+        break;
+      case 'brewing_stand':
+        fillRandomGrain(60, 60, 65, 20);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(7, 2, 2, 11);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(3, 9, 3, 4); ctx.fillRect(10, 9, 3, 4);
+        break;
+      case 'enchanting_table':
+        fillRandomGrain(26, 16, 42, 20);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(1, 3, 14, 4);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(2, 3, 2, 2); ctx.fillRect(12, 3, 2, 2);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(5, 1, 6, 3);
+        break;
+      case 'bedrock':
+        fillRandomGrain(35, 35, 38, 45); ctx.fillStyle = '#111';
+        ctx.fillRect(2, 2, 4, 3); ctx.fillRect(9, 7, 5, 4); ctx.fillRect(4, 11, 4, 3);
+        break;
+      case 'nether_brick':
+        fillRandomGrain(68, 16, 26, 20); ctx.fillStyle = '#2d0810';
+        ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 8, 16, 1); ctx.fillRect(7, 0, 1, 8);
+        break;
+      case 'netherrack':
+        fillRandomGrain(115, 32, 32, 35); ctx.fillStyle = '#450a0a';
+        ctx.fillRect(3, 4, 3, 2); ctx.fillRect(10, 9, 3, 3);
+        break;
+      case 'crimson_nylium':
+        fillRandomGrain(115, 32, 32, 25);
+        ctx.fillStyle = '#be123c'; ctx.fillRect(0, 0, 16, 5);
+        ctx.fillStyle = '#fb7185'; ctx.fillRect(2, 1, 3, 2); ctx.fillRect(10, 2, 4, 2);
+        break;
+      case 'crimson_stem':
+        fillRandomGrain(120, 35, 65, 25); ctx.fillStyle = '#fda4af';
+        for (let x = 2; x < 16; x += 5) ctx.fillRect(x, 0, 1, 16);
+        break;
+      case 'wart_block':
+        fillRandomGrain(159, 18, 57, 35); ctx.fillStyle = '#881337';
+        ctx.fillRect(3, 3, 4, 4); ctx.fillRect(9, 8, 4, 4);
+        break;
+      case 'warped_nylium':
+        fillRandomGrain(115, 32, 32, 25);
+        ctx.fillStyle = '#0d9488'; ctx.fillRect(0, 0, 16, 5);
+        ctx.fillStyle = '#2dd4bf'; ctx.fillRect(3, 1, 3, 2); ctx.fillRect(11, 2, 3, 2);
+        break;
+      case 'warped_stem':
+        fillRandomGrain(22, 95, 95, 25); ctx.fillStyle = '#5eead4';
+        for (let x = 2; x < 16; x += 5) ctx.fillRect(x, 0, 1, 16);
+        break;
+      case 'warped_wart':
+        fillRandomGrain(15, 118, 110, 35); ctx.fillStyle = '#115e59';
+        ctx.fillRect(2, 4, 4, 4); ctx.fillRect(9, 9, 4, 4);
+        break;
+      case 'soul_sand':
+        fillRandomGrain(78, 58, 46, 30); ctx.fillStyle = '#291d16';
+        ctx.fillRect(3, 3, 3, 4); ctx.fillRect(10, 4, 3, 4); ctx.fillRect(6, 10, 4, 3);
+        break;
+      case 'bone_block':
+        fillRandomGrain(226, 222, 200, 15); ctx.fillStyle = '#a8a29e';
+        ctx.fillRect(0, 4, 16, 1); ctx.fillRect(0, 11, 16, 1);
+        break;
+      case 'basalt':
+        fillRandomGrain(68, 70, 78, 25); ctx.fillStyle = '#27272a';
+        for (let x = 1; x < 16; x += 4) ctx.fillRect(x, 0, 1, 16);
+        break;
+      case 'blackstone':
+        fillRandomGrain(36, 36, 42, 25); ctx.fillStyle = '#18181b';
+        ctx.strokeRect(2, 2, 5, 5); ctx.strokeRect(8, 7, 6, 6);
+        break;
+      case 'gilded_blackstone':
+        fillRandomGrain(36, 36, 42, 25); ctx.fillStyle = '#facc15';
+        ctx.fillRect(3, 4, 3, 3); ctx.fillRect(10, 3, 2, 2); ctx.fillRect(7, 10, 4, 3);
+        break;
+      case 'magma_block':
+        fillRandomGrain(65, 25, 20, 25); ctx.fillStyle = '#f97316';
+        ctx.fillRect(2, 3, 5, 3); ctx.fillRect(8, 9, 5, 4);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(3, 4, 2, 1); ctx.fillRect(10, 10, 2, 2);
+        break;
+      case 'glowstone':
+        fillRandomGrain(234, 179, 8, 35); ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(3, 3, 4, 4); ctx.fillRect(9, 8, 4, 4);
+        break;
+      case 'end_stone':
+        fillRandomGrain(225, 230, 165, 20); ctx.fillStyle = '#a3a878';
+        ctx.fillRect(3, 3, 2, 2); ctx.fillRect(10, 8, 2, 2);
+        break;
+      case 'end_portal_frame':
+        fillRandomGrain(18, 53, 36, 20); ctx.fillStyle = '#e1e7a5'; ctx.fillRect(2, 2, 12, 12);
+        ctx.fillStyle = '#0f766e'; ctx.fillRect(5, 5, 6, 6);
+        break;
+      case 'healing_crystal':
+        fillRandomGrain(192, 132, 252, 40); ctx.fillStyle = '#ffffff'; ctx.fillRect(4, 4, 8, 8);
+        break;
+      case 'wood':
+        fillRandomGrain(130, 80, 40, 20); ctx.fillStyle = '#451a03';
+        for (let x = 0; x < 16; x += 4) ctx.fillRect(x, 0, 1, 16);
+        break;
+      case 'planks':
+        fillRandomGrain(196, 150, 90, 18); ctx.fillStyle = '#78350f';
+        ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 5, 16, 1); ctx.fillRect(0, 10, 16, 1); ctx.fillRect(0, 15, 16, 1);
+        break;
+      case 'glass':
+        ctx.fillStyle = 'rgba(165, 243, 252, 0.25)'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#cffafe'; ctx.strokeRect(0.5, 0.5, 15, 15);
+        ctx.fillRect(3, 3, 3, 1); ctx.fillRect(5, 4, 3, 1); ctx.fillRect(10, 9, 3, 1);
+        break;
+      case 'coal_ore':
+        fillRandomGrain(125, 128, 132, 30); ctx.fillStyle = '#18181b'; ctx.fillRect(3, 4, 3, 3); ctx.fillRect(9, 8, 4, 3);
+        break;
+      case 'iron_ore':
+        fillRandomGrain(125, 128, 132, 30); ctx.fillStyle = '#d4a373'; ctx.fillRect(4, 3, 3, 3); ctx.fillRect(9, 7, 3, 3);
+        break;
+      case 'diamond_ore':
+        fillRandomGrain(125, 128, 132, 30); ctx.fillStyle = '#38bdf8'; ctx.fillRect(3, 3, 3, 3); ctx.fillRect(10, 5, 3, 3);
+        break;
+      case 'emerald':
+        ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(8, 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a7f3d0'; ctx.fillRect(6, 6, 3, 3);
+        break;
+      case 'ender_pearl':
+        ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.arc(8, 8, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(7, 7, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'obsidian':
+        fillRandomGrain(26, 16, 42, 25); ctx.fillStyle = '#6b21a8'; ctx.fillRect(2, 4, 2, 2); ctx.fillRect(11, 8, 3, 2);
+        break;
+      case 'portal':
+        fillRandomGrain(147, 51, 234, 50); ctx.fillStyle = '#e9d5ff'; ctx.fillRect(4, 5, 2, 3); ctx.fillRect(10, 8, 3, 2);
+        break;
+      case 'sand': fillRandomGrain(237, 213, 158, 20); break;
+      case 'cactus':
+        fillRandomGrain(34, 120, 60, 20); ctx.fillStyle = '#064e3b';
+        ctx.fillRect(2, 0, 1, 16); ctx.fillRect(8, 0, 1, 16); ctx.fillRect(13, 0, 1, 16);
+        break;
+      case 'leaves': fillRandomGrain(40, 135, 50, 40); break;
+      case 'lava':
+        fillRandomGrain(234, 88, 12, 35); ctx.fillStyle = '#fef08a'; ctx.fillRect(2, 2, 4, 2); ctx.fillRect(9, 7, 4, 3);
+        break;
+      case 'water':
+        fillRandomGrain(43, 108, 185, 20); ctx.fillStyle = '#93c5fd'; ctx.fillRect(3, 4, 4, 1); ctx.fillRect(9, 11, 5, 1);
+        break;
+      case 'bed':
+        ctx.fillStyle = '#e11d48'; ctx.fillRect(0, 0, 16, 11);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 16, 5);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(0, 11, 16, 5);
+        break;
+      case 'furnace':
+        fillRandomGrain(82, 82, 91, 25); ctx.fillStyle = '#18181b'; ctx.fillRect(4, 6, 8, 6);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(5, 8, 6, 3);
+        break;
+      case 'blaze_rod':
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(7, 2, 2, 12); ctx.fillStyle = '#fef08a'; ctx.fillRect(7, 4, 2, 3);
+        break;
+      case 'blaze_powder':
+        ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.arc(8, 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(6, 6, 4, 4);
+        break;
+      case 'nether_wart':
+        ctx.fillStyle = '#9f1239'; ctx.fillRect(4, 5, 3, 7); ctx.fillRect(9, 4, 3, 8);
+        ctx.fillStyle = '#fb7185'; ctx.fillRect(4, 5, 2, 2); ctx.fillRect(9, 4, 2, 2);
+        break;
+      case 'magma_cream':
+        ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.arc(8, 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(7, 7, 2.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'ghast_tear':
+        ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(8, 9, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(7, 3, 2, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(6, 8, 2, 2);
+        break;
+      case 'glowstone_dust':
+        ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(8, 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(6, 5, 4, 4);
+        break;
+      case 'golden_apple':
+        ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(8, 9, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.fillRect(7, 2, 2, 3);
+        ctx.fillStyle = '#fef9c3'; ctx.fillRect(6, 7, 2, 2);
+        break;
+      case 'eye_of_ender':
+        ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.arc(8, 8, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(8, 8, 3, 0, Math.PI * 2); ctx.fill();
+        break;
+      case 'dragon_egg':
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath(); ctx.ellipse(8, 9, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(5, 6, 2, 2); ctx.fillRect(9, 8, 2, 2); ctx.fillRect(6, 11, 2, 2);
+        ctx.fillStyle = '#e879f9'; ctx.fillRect(6, 5, 1, 1);
+        break;
+
+      // FOODS (RAW & COOKED)
+      case 'raw_beef':
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(3, 5, 10, 6);
+        ctx.fillStyle = '#fecaca'; ctx.fillRect(4, 6, 3, 2); ctx.fillRect(9, 8, 3, 2);
+        break;
+      case 'cooked_beef':
+        ctx.fillStyle = '#78350f'; ctx.fillRect(3, 5, 10, 6);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(4, 6, 8, 4);
+        break;
+      case 'raw_mutton':
+        ctx.fillStyle = '#f43f5e'; ctx.fillRect(4, 4, 8, 8);
+        ctx.fillStyle = '#ffe4e6'; ctx.fillRect(5, 5, 2, 6);
+        break;
+      case 'cooked_mutton':
+        ctx.fillStyle = '#92400e'; ctx.fillRect(4, 4, 8, 8);
+        ctx.fillStyle = '#d97706'; ctx.fillRect(6, 5, 5, 6);
+        break;
+      case 'raw_chicken':
+        ctx.fillStyle = '#fbcfe8'; ctx.fillRect(4, 5, 7, 6);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 7, 3, 2);
+        break;
+      case 'cooked_chicken':
+        ctx.fillStyle = '#d97706'; ctx.fillRect(4, 5, 7, 6);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 7, 3, 2);
+        break;
+      case 'feather':
+        ctx.fillStyle = '#f8fafc';
+        for (let i = 0; i < 9; i++) ctx.fillRect(4 + i, 12 - i, 3, 2);
+        break;
+      case 'wool':
+        fillRandomGrain(245, 245, 245, 18);
+        break;
+
+      // ALL 5 TIERS OF SWORDS
+      case 'sword_wood':    drawSword('#b45309', '#d97706', '#78350f'); break;
+      case 'sword_stone':   drawSword('#94a3b8', '#cbd5e1', '#475569'); break;
+      case 'sword_iron':    drawSword('#cbd5e1', '#ffffff', '#78350f'); break;
+      case 'sword_gold':    drawSword('#eab308', '#fef08a', '#78350f'); break;
+      case 'sword_diamond': drawSword('#06b6d4', '#a5f3fc', '#78350f'); break;
+
+      // ALL 5 TIERS OF PICKAXES
+      case 'pickaxe':
+      case 'pickaxe_stone':   drawPickaxe('#94a3b8', '#e2e8f0'); break;
+      case 'pickaxe_wood':    drawPickaxe('#b45309', '#d97706'); break;
+      case 'pickaxe_iron':    drawPickaxe('#cbd5e1', '#ffffff'); break;
+      case 'pickaxe_gold':    drawPickaxe('#eab308', '#fef08a'); break;
+      case 'pickaxe_diamond': drawPickaxe('#06b6d4', '#a5f3fc'); break;
+
+      // POTIONS
+      case 'potion_fire_res':   drawPotion('#f97316', '#fef08a'); break;
+      case 'potion_resistance': drawPotion('#64748b', '#cbd5e1'); break;
+      case 'potion_health':     drawPotion('#ef4444', '#fca5a5'); break;
+      case 'potion_regen':      drawPotion('#ec4899', '#fbcfe8'); break;
+      case 'potion_strength':   drawPotion('#991b1b', '#f87171'); break;
+      case 'potion_swiftness':  drawPotion('#38bdf8', '#bae6fd'); break;
+
+      // ARMOR
+      case 'helmet_leather': case 'helmet_iron': case 'helmet_diamond':
+        ctx.fillStyle = id.includes('leather') ? '#78350f' : id.includes('iron') ? '#e2e8f0' : '#38bdf8';
+        ctx.fillRect(3, 3, 10, 9); ctx.clearRect(6, 8, 4, 4); ctx.strokeStyle = '#000'; ctx.strokeRect(3.5, 3.5, 9, 8);
+        break;
+      case 'chest_leather': case 'chest_iron': case 'chest_diamond':
+        ctx.fillStyle = id.includes('leather') ? '#78350f' : id.includes('iron') ? '#e2e8f0' : '#38bdf8';
+        ctx.fillRect(2, 3, 12, 10); ctx.clearRect(6, 3, 4, 3); ctx.strokeStyle = '#000'; ctx.strokeRect(2.5, 3.5, 11, 9);
+        break;
+      case 'legs_leather': case 'legs_iron': case 'legs_diamond':
+        ctx.fillStyle = id.includes('leather') ? '#78350f' : id.includes('iron') ? '#e2e8f0' : '#38bdf8';
+        ctx.fillRect(3, 2, 10, 12); ctx.clearRect(7, 6, 2, 8); ctx.strokeStyle = '#000'; ctx.strokeRect(3.5, 2.5, 9, 11);
+        break;
+      case 'boots_leather': case 'boots_iron': case 'boots_diamond':
+        ctx.fillStyle = id.includes('leather') ? '#78350f' : id.includes('iron') ? '#e2e8f0' : '#38bdf8';
+        ctx.fillRect(2, 6, 4, 7); ctx.fillRect(10, 6, 4, 7); ctx.strokeStyle = '#000'; ctx.strokeRect(2.5, 6.5, 3, 6); ctx.strokeRect(10.5, 6.5, 3, 6);
+        break;
+
+      // GUNS & AMMO
+      case 'pistol':
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(4, 5, 9, 3); ctx.fillRect(4, 8, 3, 5); ctx.fillStyle = '#94a3b8'; ctx.fillRect(6, 6, 6, 1);
+        break;
+      case 'shotgun':
+        ctx.fillStyle = '#78350f'; ctx.fillRect(2, 8, 5, 3); ctx.fillStyle = '#334155'; ctx.fillRect(6, 6, 9, 2);
+        break;
+      case 'rifle':
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(2, 7, 13, 2); ctx.fillRect(5, 9, 3, 4); ctx.fillRect(3, 9, 2, 3);
+        break;
+      case 'sniper':
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(1, 7, 15, 2); ctx.fillStyle = '#0284c7'; ctx.fillRect(6, 4, 6, 2);
+        break;
+      case 'gunpowder': fillRandomGrain(75, 85, 99, 45); ctx.fillStyle = '#111827'; ctx.fillRect(4, 4, 8, 8); break;
+      case 'ammo_pistol': ctx.fillStyle = '#facc15'; ctx.fillRect(5, 5, 2, 6); ctx.fillRect(9, 5, 2, 6); break;
+      case 'ammo_shotgun': ctx.fillStyle = '#dc2626'; ctx.fillRect(4, 4, 4, 8); ctx.fillRect(9, 4, 4, 8); break;
+      case 'ammo_rifle': ctx.fillStyle = '#eab308'; ctx.fillRect(4, 3, 2, 9); ctx.fillRect(7, 3, 2, 9); ctx.fillRect(10, 3, 2, 9); break;
+
+      // RESOURCES & TOOLS
+      case 'flint_and_steel':
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(3, 4, 4, 8); ctx.fillRect(5, 4, 3, 2); ctx.fillRect(5, 10, 3, 2);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(9, 7, 4, 5); ctx.fillStyle = '#f97316'; ctx.fillRect(7, 6, 2, 2);
+        break;
+      case 'coal':
+        ctx.fillStyle = '#18181b'; ctx.beginPath(); ctx.arc(8, 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3f3f46'; ctx.fillRect(5, 5, 3, 2); ctx.fillRect(8, 9, 2, 2);
+        break;
+      case 'iron_ingot':
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(3, 6, 10, 5); ctx.fillStyle = '#e2e8f0'; ctx.fillRect(4, 6, 8, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(5, 7, 5, 1);
+        break;
+      case 'gold_ingot':
+        ctx.fillStyle = '#ca8a04'; ctx.fillRect(3, 6, 10, 5); ctx.fillStyle = '#facc15'; ctx.fillRect(4, 6, 8, 2); ctx.fillStyle = '#fef9c3'; ctx.fillRect(5, 7, 5, 1);
+        break;
+      case 'diamond':
+        ctx.fillStyle = '#06b6d4'; ctx.beginPath(); ctx.moveTo(8, 2); ctx.lineTo(14, 8); ctx.lineTo(8, 14); ctx.lineTo(2, 8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#67e8f9'; ctx.fillRect(6, 5, 4, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(6, 5, 2, 2);
+        break;
+      case 'stick':
+        ctx.fillStyle = '#78350f'; for (let i = 0; i < 10; i++) ctx.fillRect(3 + i, 12 - i, 2, 2);
+        break;
+      case 'leather':
+        ctx.fillStyle = '#92400e'; ctx.fillRect(3, 3, 10, 10); ctx.fillRect(2, 5, 12, 6); ctx.fillStyle = '#b45309'; ctx.fillRect(5, 5, 6, 6);
+        break;
+      case 'bucket':
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(4, 5, 8, 8); ctx.fillRect(5, 13, 6, 1); ctx.fillStyle = '#475569'; ctx.fillRect(5, 5, 6, 2); ctx.fillStyle = '#e2e8f0'; ctx.fillRect(5, 7, 2, 5);
+        break;
+      case 'water_bucket':
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(4, 5, 8, 8); ctx.fillRect(5, 13, 6, 1); ctx.fillStyle = '#2563eb'; ctx.fillRect(5, 5, 6, 3); ctx.fillStyle = '#60a5fa'; ctx.fillRect(6, 6, 4, 1);
+        break;
+      case 'lava_bucket':
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(4, 5, 8, 8); ctx.fillRect(5, 13, 6, 1); ctx.fillStyle = '#ea580c'; ctx.fillRect(5, 5, 6, 3); ctx.fillStyle = '#facc15'; ctx.fillRect(6, 6, 4, 1);
+        break;
+
+      // MOB & STEVE ENTITY TEXTURES
+      case 'mob_zombie':
+        fillRandomGrain(54, 110, 62, 22);
+        ctx.fillStyle = '#111827'; ctx.fillRect(3, 5, 3, 2); ctx.fillRect(10, 5, 3, 2);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(5, 10, 6, 2);
+        break;
+      case 'mob_creeper':
+        fillRandomGrain(34, 197, 94, 30);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(3, 4, 3, 3); ctx.fillRect(10, 4, 3, 3);
+        ctx.fillRect(6, 7, 4, 3); ctx.fillRect(5, 9, 2, 4); ctx.fillRect(9, 9, 2, 4);
+        break;
+      case 'mob_spider':
+        fillRandomGrain(35, 25, 38, 20);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(2, 6, 2, 2); ctx.fillRect(5, 5, 2, 2); ctx.fillRect(9, 5, 2, 2); ctx.fillRect(12, 6, 2, 2);
+        break;
+      case 'mob_cow':
+        fillRandomGrain(88, 56, 38, 18);
+        ctx.fillStyle = '#f1f5f9'; ctx.fillRect(2, 2, 5, 4); ctx.fillRect(9, 9, 5, 5);
+        break;
+      case 'mob_sheep':
+        fillRandomGrain(241, 245, 249, 22);
+        ctx.fillStyle = '#cbd5e1'; ctx.strokeRect(2, 2, 12, 12);
+        break;
+      case 'mob_chicken':
+        fillRandomGrain(250, 250, 250, 14);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(5, 7, 6, 3);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(7, 10, 2, 3);
+        break;
+      case 'mob_golem':
+        fillRandomGrain(212, 212, 216, 18);
+        ctx.fillStyle = '#4d7c0f'; ctx.fillRect(2, 3, 2, 5); ctx.fillRect(12, 7, 2, 6);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(4, 5, 2, 2); ctx.fillRect(10, 5, 2, 2);
+        break;
+      case 'mob_villager':
+        fillRandomGrain(120, 53, 15, 18);
+        ctx.fillStyle = '#10b981'; ctx.fillRect(7, 6, 2, 4);
+        break;
+      case 'mob_piglin':
+        fillRandomGrain(244, 162, 97, 20);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(2, 10, 2, 3); ctx.fillRect(12, 10, 2, 3);
+        ctx.fillStyle = '#18181b'; ctx.fillRect(4, 6, 2, 2); ctx.fillRect(10, 6, 2, 2);
+        break;
+      case 'steve_face':
+        fillRandomGrain(214, 158, 122, 14);
+        ctx.fillStyle = '#451a03'; ctx.fillRect(0, 0, 16, 4); ctx.fillRect(0, 4, 2, 2); ctx.fillRect(14, 4, 2, 2);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(3, 7, 2, 2); ctx.fillRect(11, 7, 2, 2);
+        ctx.fillStyle = '#3b82f6'; ctx.fillRect(5, 7, 2, 2); ctx.fillRect(9, 7, 2, 2);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(6, 11, 4, 2);
+        break;
+      default: fillRandomGrain(180, 180, 180, 30); break;
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+    this.cache[id] = { texture: tex, canvas: canvas };
+    return this.cache[id];
+  }
+};
+
+// --- 2. FOOD STATS, TOOL TIERS, GUN SPECS & SOUND SYNTHESIZER ---
+const FOOD_STATS = {
+  golden_apple:   { hunger: 4.0, sat: 50.0 },
+  cooked_beef:    { hunger: 3.0, sat: 50.0 },
+  raw_beef:       { hunger: 3.0, sat: 50.0 },
+  cooked_mutton:  { hunger: 2.5, sat: 50.0 },
+  raw_mutton:     { hunger: 2.5, sat: 50.0 },
+  cooked_chicken: { hunger: 1.5, sat: 50.0 },
+  raw_chicken:    { hunger: 1.5, sat: 50.0, poisonChance: 0.10 }
+};
+
+const TOOL_TIERS = {
+  pickaxe_wood:    { tier: 1, speed: 2.0 },
+  pickaxe_stone:   { tier: 1, speed: 3.2 },
+  pickaxe:         { tier: 1, speed: 3.2 },
+  pickaxe_iron:    { tier: 2, speed: 5.0 },
+  pickaxe_gold:    { tier: 2, speed: 8.0 },
+  pickaxe_diamond: { tier: 3, speed: 7.5 }
+};
+
+const SWORD_DAMAGE = {
+  sword_wood: 3.0,
+  sword_stone: 4.5,
+  sword_iron: 6.5,
+  sword_gold: 4.5,
+  sword_diamond: 9.0
+};
+
+const GUN_STATS = {
+  pistol:  { name: "Tactical Pistol", magSize: 12, damage: 18, fireRate: 0.22, auto: false, recoil: 0.035, spread: 0.015, pellets: 1, ammoType: 'ammo_pistol', reloadTime: 1.2 },
+  shotgun: { name: "Pump Shotgun",    magSize: 6,  damage: 14, fireRate: 0.85, auto: false, recoil: 0.09,  spread: 0.085, pellets: 8, ammoType: 'ammo_shotgun', reloadTime: 2.2 },
+  rifle:   { name: "Assault Rifle",   magSize: 30, damage: 22, fireRate: 0.095, auto: true,  recoil: 0.022, spread: 0.035, pellets: 1, ammoType: 'ammo_rifle', reloadTime: 1.8 },
+  sniper:  { name: "Sniper Rifle",    magSize: 5,  damage: 120, fireRate: 1.4, auto: false, recoil: 0.12,  spread: 0.001, pellets: 1, ammoType: 'ammo_rifle', reloadTime: 2.4 }
+};
+const gunMagState = { pistol: 12, shotgun: 6, rifle: 30, sniper: 5 };
+let isReloading = false, reloadTimer = 0, lastShotTime = 0, isAimingDownSights = false;
+
+const SoundEngine = {
+  ctx: null,
+  init() {
+    if (!this.ctx) { const AudioCtx = window.AudioContext || window.webkitAudioContext; if (AudioCtx) this.ctx = new AudioCtx(); }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  playGunshot(gunKey) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, bufSize = this.ctx.sampleRate * 0.15;
+    const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate), output = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) output[i] = Math.random() * 2 - 1;
+    const noiseSrc = this.ctx.createBufferSource(); noiseSrc.buffer = noiseBuf;
+    const filter = this.ctx.createBiquadFilter(); filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(gunKey === 'sniper' ? 1200 : 800, now);
+    const gain = this.ctx.createGain(); gain.gain.setValueAtTime(0.7, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + (gunKey === 'shotgun' ? 0.35 : 0.18));
+    noiseSrc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination); noiseSrc.start(now);
+  },
+  playHit() {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+    gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.1);
+  },
+  playPlayerHurt(isFireDamage = false) {
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Punchy low-mid "oof" impact drop
+    const osc = this.ctx.createOscillator();
+    const oscGain = this.ctx.createGain();
+    osc.type = isFireDamage ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isFireDamage ? 320 : 210, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+    oscGain.gain.setValueAtTime(0.65, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.19);
+    osc.connect(oscGain);
+    oscGain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+
+    // 2. Crisp bone/armor crunch noise burst
+    const bufSize = Math.floor(this.ctx.sampleRate * 0.12);
+    const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const out = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) out[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.4));
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(isFireDamage ? 1400 : 900, now);
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.55, now);
+    nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(now);
+  },
+  playExplosion() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, bufSize = this.ctx.sampleRate * 0.8;
+    const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate), output = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) output[i] = Math.random() * 2 - 1;
+    const noiseSrc = this.ctx.createBufferSource(); noiseSrc.buffer = noiseBuf;
+    const filter = this.ctx.createBiquadFilter(); filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(450, now); filter.frequency.exponentialRampToValueAtTime(40, now + 0.8);
+    const gain = this.ctx.createGain(); gain.gain.setValueAtTime(1.0, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+    noiseSrc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination); noiseSrc.start(now);
+  },
+  playGolemSlam() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(30, now + 0.25);
+    gain.gain.setValueAtTime(0.6, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.25);
+  },
+  playTeleport() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(120, now + 0.2);
+    gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.2);
+  },
+  playMagic() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(440, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.35);
+    gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.35);
+  },
+  playEat() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.12);
+    gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.12);
+  }
+};
+
+// --- 3. PERLIN NOISE & WORLD GENERATION (RARER, MODERATE CAVES & TRANSLUCENT FLUIDS) ---
+const Perlin = {
+  perm: new Uint8Array(512),
+  init() {
+    const p = new Uint8Array(256);
+    for(let i=0; i<256; i++) p[i] = i;
+    for(let i=255; i>0; i--) { const n = Math.floor(Math.random()*(i+1)); const q = p[i]; p[i] = p[n]; p[n] = q; }
+    for(let i=0; i<512; i++) this.perm[i] = p[i & 255];
+  },
+  dot2(g, x, y) { const v = [[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]][g & 7]; return v[0]*x + v[1]*y; },
+  noise2D(x, y) {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = xf*xf*xf*(xf*(xf*6-15)+10), v = yf*yf*yf*(yf*(yf*6-15)+10);
+    const x1 = (1-u)*this.dot2(this.perm[X+this.perm[Y]], xf, yf) + u*this.dot2(this.perm[X+1+this.perm[Y]], xf-1, yf);
+    const x2 = (1-u)*this.dot2(this.perm[X+this.perm[Y+1]], xf, yf-1) + u*this.dot2(this.perm[X+1+this.perm[Y+1]], xf-1, yf-1);
+    return (1-v)*x1 + v*x2;
+  },
+  noise3D(x, y, z) {
+    return (this.noise2D(x,y) + this.noise2D(y,z) + this.noise2D(x,z) + this.noise2D(y,x) + this.noise2D(z,y) + this.noise2D(z,x)) / 6;
+  }
+};
+Perlin.init();
+
+const CHUNK_SIZE = 16;
+const Y_MIN = -30;
+const Y_MAX = 42;
+const CHUNK_HEIGHT = Y_MAX - Y_MIN;
+const SEA_LEVEL = 10;
+const RENDER_DISTANCE = 2;
+
+const BLOCK = {
+  AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, WOOD: 4, LEAVES: 5, SAND: 6, WATER: 7, CACTUS: 8,
+  IRON_ORE: 9, PLANKS: 10, COAL_ORE: 11, GLASS: 12, FURNACE: 13, BED: 14, DIAMOND_ORE: 15,
+  LAVA: 16, OBSIDIAN: 17, PORTAL: 18, BEDROCK: 19, NETHER_BRICK: 20, END_STONE: 21,
+  END_PORTAL_FRAME: 22, HEALING_CRYSTAL: 23, COBBLESTONE: 24, CRAFTING_TABLE: 25, CHEST: 26,
+  BREWING_STAND: 27, ENCHANTING_TABLE: 28, NETHERRACK: 29, CRIMSON_NYLIUM: 30, CRIMSON_STEM: 31,
+  WART_BLOCK: 32, WARPED_NYLIUM: 33, WARPED_STEM: 34, WARPED_WART: 35, SOUL_SAND: 36,
+  BONE_BLOCK: 37, BASALT: 38, BLACKSTONE: 39, GILDED_BLACKSTONE: 40, MAGMA_BLOCK: 41,
+  GLOWSTONE: 42, BASTION_CHEST: 43, WOOL: 44
+};
+
+const BLOCK_DEFS = {
+  [BLOCK.GRASS]:             { name: "Grass",             texId: 'grass_side', topTexId: 'grass_top', hardness: 0.5, minTier: 0, drop: 'dirt' },
+  [BLOCK.DIRT]:              { name: "Dirt",              texId: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt' },
+  [BLOCK.WOOD]:              { name: "Wood",              texId: 'wood', hardness: 1.2, minTier: 0, drop: 'wood' },
+  [BLOCK.LEAVES]:            { name: "Leaves",            texId: 'leaves', hardness: 0.2, minTier: 0, drop: 'leaves' },
+  [BLOCK.SAND]:              { name: "Sand",              texId: 'sand', hardness: 0.5, minTier: 0, drop: 'sand' },
+  [BLOCK.WATER]:             { name: "Water",             texId: 'water', hardness: 999, minTier: 9, drop: null, fluid: true, transparent: true },
+  [BLOCK.CACTUS]:            { name: "Cactus",            texId: 'cactus', hardness: 0.4, minTier: 0, drop: 'cactus' },
+  [BLOCK.STONE]:             { name: "Stone",             texId: 'stone', hardness: 1.8, minTier: 1, drop: 'cobblestone' },
+  [BLOCK.COBBLESTONE]:       { name: "Cobblestone",       texId: 'cobblestone', hardness: 1.8, minTier: 1, drop: 'cobblestone' },
+  [BLOCK.WOOL]:              { name: "Wool",              texId: 'wool', hardness: 0.4, minTier: 0, drop: 'wool' },
+  [BLOCK.CRAFTING_TABLE]:    { name: "Crafting Table",    texId: 'crafting_table', hardness: 1.0, minTier: 0, drop: 'crafting_table' },
+  [BLOCK.CHEST]:             { name: "Chest",             texId: 'chest', hardness: 1.2, minTier: 0, drop: 'chest' },
+  [BLOCK.BASTION_CHEST]:     { name: "Bastion Chest",     texId: 'bastion_chest', hardness: 2.0, minTier: 0, drop: 'chest' },
+  [BLOCK.BREWING_STAND]:     { name: "Brewing Stand",     texId: 'brewing_stand', hardness: 1.0, minTier: 0, drop: 'brewing_stand' },
+  [BLOCK.ENCHANTING_TABLE]:  { name: "Enchanting Table",  texId: 'enchanting_table', hardness: 3.0, minTier: 1, drop: 'enchanting_table' },
+  [BLOCK.IRON_ORE]:          { name: "Iron Ore",          texId: 'iron_ore', hardness: 3.0, minTier: 1, drop: 'iron_ingot' },
+  [BLOCK.PLANKS]:            { name: "Planks",            texId: 'planks', hardness: 0.8, minTier: 0, drop: 'planks' },
+  [BLOCK.COAL_ORE]:          { name: "Coal Ore",          texId: 'coal_ore', hardness: 2.0, minTier: 1, drop: 'coal' },
+  [BLOCK.GLASS]:             { name: "Glass",             texId: 'glass', hardness: 0.3, minTier: 0, drop: null, transparent: true },
+  [BLOCK.FURNACE]:           { name: "Furnace",           texId: 'furnace', hardness: 2.0, minTier: 1, drop: 'furnace' },
+  [BLOCK.BED]:               { name: "Bed",               texId: 'bed', hardness: 0.5, minTier: 0, drop: 'bed' },
+  [BLOCK.DIAMOND_ORE]:       { name: "Diamond Ore",       texId: 'diamond_ore', hardness: 4.5, minTier: 2, drop: 'diamond' },
+  [BLOCK.LAVA]:              { name: "Lava",              texId: 'lava', hardness: 999, minTier: 9, drop: null, fluid: true, transparent: true },
+  [BLOCK.OBSIDIAN]:          { name: "Obsidian",          texId: 'obsidian', hardness: 8.0, minTier: 3, drop: 'obsidian' },
+  [BLOCK.PORTAL]:            { name: "Portal",            texId: 'portal', hardness: 999, minTier: 9, drop: null, transparent: true },
+  [BLOCK.BEDROCK]:           { name: "Bedrock",           texId: 'bedrock', hardness: 99999, minTier: 99, drop: null },
+  [BLOCK.NETHER_BRICK]:      { name: "Nether Brick",      texId: 'nether_brick', hardness: 2.5, minTier: 1, drop: 'nether_brick' },
+  [BLOCK.NETHERRACK]:        { name: "Netherrack",        texId: 'netherrack', hardness: 0.6, minTier: 0, drop: 'netherrack' },
+  [BLOCK.CRIMSON_NYLIUM]:    { name: "Crimson Nylium",    texId: 'crimson_nylium', hardness: 0.7, minTier: 0, drop: 'nether_wart' },
+  [BLOCK.CRIMSON_STEM]:      { name: "Crimson Stem",      texId: 'crimson_stem', hardness: 1.2, minTier: 0, drop: 'crimson_stem' },
+  [BLOCK.WART_BLOCK]:        { name: "Wart Block",        texId: 'wart_block', hardness: 0.4, minTier: 0, drop: 'nether_wart' },
+  [BLOCK.WARPED_NYLIUM]:     { name: "Warped Nylium",     texId: 'warped_nylium', hardness: 0.7, minTier: 0, drop: 'ender_pearl' },
+  [BLOCK.WARPED_STEM]:       { name: "Warped Stem",       texId: 'warped_stem', hardness: 1.2, minTier: 0, drop: 'warped_stem' },
+  [BLOCK.WARPED_WART]:       { name: "Warped Wart",       texId: 'warped_wart', hardness: 0.4, minTier: 0, drop: 'ender_pearl' },
+  [BLOCK.SOUL_SAND]:         { name: "Soul Sand",         texId: 'soul_sand', hardness: 0.6, minTier: 0, drop: 'ghast_tear' },
+  [BLOCK.BONE_BLOCK]:        { name: "Bone Block",        texId: 'bone_block', hardness: 1.5, minTier: 1, drop: 'ghast_tear' },
+  [BLOCK.BASALT]:            { name: "Basalt",            texId: 'basalt', hardness: 1.5, minTier: 1, drop: 'basalt' },
+  [BLOCK.BLACKSTONE]:        { name: "Blackstone",        texId: 'blackstone', hardness: 1.8, minTier: 1, drop: 'blackstone' },
+  [BLOCK.GILDED_BLACKSTONE]: { name: "Gilded Blackstone", texId: 'gilded_blackstone', hardness: 2.2, minTier: 1, drop: 'gold_ingot' },
+  [BLOCK.MAGMA_BLOCK]:       { name: "Magma Block",       texId: 'magma_block', hardness: 1.0, minTier: 1, drop: 'magma_cream' },
+  [BLOCK.GLOWSTONE]:         { name: "Glowstone",         texId: 'glowstone', hardness: 0.5, minTier: 0, drop: 'glowstone_dust' },
+  [BLOCK.END_STONE]:         { name: "End Stone",         texId: 'end_stone', hardness: 2.0, minTier: 1, drop: 'end_stone' },
+  [BLOCK.END_PORTAL_FRAME]:  { name: "End Portal Frame",  texId: 'end_portal_frame', hardness: 99999, minTier: 99, drop: null },
+  [BLOCK.HEALING_CRYSTAL]:   { name: "Healing Crystal",   texId: 'healing_crystal', hardness: 1.8, minTier: 0, drop: null }
+};
+
+const ARMOR_STATS = {
+  helmet_leather: 0.05, chest_leather: 0.11, legs_leather: 0.08, boots_leather: 0.04,
+  helmet_iron:    0.12, chest_iron:    0.24, legs_iron:    0.16, boots_iron:    0.08,
+  helmet_diamond: 0.15, chest_diamond: 0.32, legs_diamond: 0.21, boots_diamond: 0.12
+};
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 25, 80);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 150);
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+const sun = new THREE.DirectionalLight(0xffffff, 0.95);
+sun.position.set(40, 70, 30); scene.add(sun);
+const ambientLight = new THREE.AmbientLight(0x737373); scene.add(ambientLight);
+const muzzleFlashLight = new THREE.PointLight(0xfef08a, 0, 8); scene.add(muzzleFlashLight);
+
+let currentDimension = 'Overworld', isCreativeMode = false, isFlying = false, lastSpacePressTime = 0;
+let isTradeOpen = false, isChestOpen = false, isInventoryOpen = false, isFurnaceOpen = false;
+let isBrewingOpen = false, isEnchantOpen = false, isLocked = false;
+let isThirdPerson = false;
+let activeChestType = 'village';
+
+const DAY_CYCLE_SECONDS = 300;
+let gameTime = 75, isNight = false, doDaylightCycle = true;
+
+function updateDayNight(dt) {
+  const fluidTint = document.getElementById('fluid-tint');
+
+  // Underwater or In-Lava Heavy Fog & Dimming Overlay
+  if (player.headInLava) {
+    scene.background.setHex(0x9a3412);
+    scene.fog.color.setHex(0xea580c);
+    scene.fog.near = 0.5;
+    scene.fog.far = 4.2; // Can only see a few blocks in lava!
+    ambientLight.color.setHex(0xf97316);
+    ambientLight.intensity = 0.6;
+    fluidTint.style.background = 'rgba(234, 88, 12, 0.55)';
+    fluidTint.style.opacity = '1';
+    return;
+  } else if (player.headInWater) {
+    scene.background.setHex(0x1e3a8a);
+    scene.fog.color.setHex(0x1d4ed8);
+    scene.fog.near = 2.0;
+    scene.fog.far = 16.0; // Heavy underwater fog, slightly dimmer
+    ambientLight.color.setHex(0x60a5fa);
+    ambientLight.intensity = 0.52;
+    fluidTint.style.background = 'rgba(29, 78, 216, 0.32)';
+    fluidTint.style.opacity = '1';
+    return;
+  } else {
+    fluidTint.style.opacity = '0';
+    scene.fog.near = 25;
+    scene.fog.far = 80;
+  }
+
+  if (currentDimension === 'The End') {
+    scene.background.setHex(0x0a0518); scene.fog.color.setHex(0x0a0518);
+    ambientLight.color.setHex(0x9333ea); ambientLight.intensity = 0.55; sun.intensity = 0.1;
+    document.getElementById('hud-time').textContent = 'The End (Void)'; document.getElementById('hud-time').style.color = '#c084fc';
+    return;
+  }
+  if (currentDimension === 'Nether') {
+    const nb = getBiome(player.pos.x, player.pos.z);
+    const fogHex = nb === 'WARPED FOREST' ? 0x0f292e : nb === 'SOUL SAND VALLEY' ? 0x172536 : nb === 'BASALT DELTAS' ? 0x27272a : 0x450a0a;
+    scene.background.setHex(fogHex); scene.fog.color.setHex(fogHex);
+    ambientLight.color.setHex(nb === 'WARPED FOREST' ? 0x5eead4 : nb === 'SOUL SAND VALLEY' ? 0x93c5fd : 0xf87171);
+    ambientLight.intensity = 0.72; sun.intensity = 0.25;
+    document.getElementById('hud-time').textContent = 'Nether (Eternal)'; document.getElementById('hud-time').style.color = '#ef4444';
+    return;
+  }
+  if (doDaylightCycle) {
+    gameTime = (gameTime + dt) % DAY_CYCLE_SECONDS;
+  }
+  const progress = gameTime / DAY_CYCLE_SECONDS, angle = progress * Math.PI * 2;
+  sun.position.x = Math.cos(angle) * 75; sun.position.y = Math.sin(angle) * 75; sun.position.z = 30;
+  isNight = (sun.position.y < 0);
+  const daySky = new THREE.Color(0x87ceeb), nightSky = new THREE.Color(0x28324e);
+  const skyT = Math.max(0, Math.min(1, (sun.position.y + 15) / 35));
+  const curSky = nightSky.clone().lerp(daySky, skyT);
+  scene.background = curSky; scene.fog.color = curSky;
+  ambientLight.color.set(curSky); ambientLight.intensity = 0.55 + 0.40 * skyT; sun.intensity = Math.max(0.15, skyT);
+  const hour = Math.floor((progress * 24 + 6) % 24), min = Math.floor((progress * 1440) % 60);
+  document.getElementById('hud-time').textContent = `${isNight ? 'Night' : 'Day'} (${String(hour).padStart(2,'0')}:${String(min).padStart(2,'0')})`;
+  document.getElementById('hud-time').style.color = isNight ? '#93c5fd' : '#facc15';
+}
+
+function getBiome(wx, wz) {
+  if (currentDimension === 'The End') return 'END HIGHLANDS';
+  if (currentDimension === 'Nether') {
+    const nb = Perlin.noise2D(wx * 0.014, wz * 0.014);
+    if (nb < -0.25) return 'SOUL SAND VALLEY';
+    if (nb < 0.0) return 'BASALT DELTAS';
+    if (nb < 0.28) return 'CRIMSON FOREST';
+    return 'WARPED FOREST';
+  }
+  const b = Perlin.noise2D(wx * 0.008, wz * 0.008);
+  if (b < -0.25) return 'OCEAN';
+  if (b < 0.08) return 'PLAINS';
+  if (b < 0.4) return 'FOREST';
+  return 'DESERT';
+}
+
+const chunks = new Map();
+function chunkKey(cx, cz) { return `${cx},${cz}`; }
+
+function getBlock(wx, wy, wz) {
+  const iy = wy - Y_MIN;
+  if (iy < 0 || iy >= CHUNK_HEIGHT) return BLOCK.AIR;
+  const cx = Math.floor(wx / CHUNK_SIZE), cz = Math.floor(wz / CHUNK_SIZE);
+  const chunk = chunks.get(chunkKey(cx, cz));
+  if (!chunk) return BLOCK.AIR;
+  const lx = ((wx % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE, lz = ((wz % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+  return chunk.data[lx + CHUNK_SIZE * (iy + CHUNK_HEIGHT * lz)];
+}
+
+function setBlock(wx, wy, wz, type) {
+  const iy = wy - Y_MIN;
+  if (iy < 0 || iy >= CHUNK_HEIGHT) return;
+  const cx = Math.floor(wx / CHUNK_SIZE), cz = Math.floor(wz / CHUNK_SIZE);
+  const chunk = chunks.get(chunkKey(cx, cz));
+  if (!chunk) return;
+  const lx = ((wx % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE, lz = ((wz % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+  chunk.data[lx + CHUNK_SIZE * (iy + CHUNK_HEIGHT * lz)] = type;
+  triggerFluidReactions(wx, wy, wz);
+  rebuildChunkMesh(cx, cz);
+  if (lx === 0) rebuildChunkMesh(cx - 1, cz);
+  if (lx === CHUNK_SIZE - 1) rebuildChunkMesh(cx + 1, cz);
+  if (lz === 0) rebuildChunkMesh(cx, cz - 1);
+  if (lz === CHUNK_SIZE - 1) rebuildChunkMesh(cx, cz + 1);
+}
+
+function triggerFluidReactions(wx, wy, wz) {
+  const current = getBlock(wx, wy, wz);
+  const neighbors = [[wx+1,wy,wz],[wx-1,wy,wz],[wx,wy+1,wz],[wx,wy-1,wz],[wx,wy,wz+1],[wx,wy,wz-1]];
+  for (const [nx, ny, nz] of neighbors) {
+    const nb = getBlock(nx, ny, nz);
+    if (current === BLOCK.WATER && nb === BLOCK.LAVA) setBlock(nx, ny, nz, BLOCK.OBSIDIAN);
+    else if (current === BLOCK.LAVA && nb === BLOCK.WATER) setBlock(wx, wy, wz, BLOCK.OBSIDIAN);
+  }
+}
+
+function isSolid(x, y, z) {
+  const b = getBlock(x, y, z);
+  return b !== BLOCK.AIR && b !== BLOCK.WATER && b !== BLOCK.LAVA && b !== BLOCK.PORTAL;
+}
+
+const END_PILLAR_POSITIONS = [];
+for (let i = 0; i < 12; i++) {
+  const ang = (i / 12) * Math.PI * 2;
+  END_PILLAR_POSITIONS.push({ x: Math.round(Math.cos(ang) * 24), z: Math.round(Math.sin(ang) * 24), height: 18 + (i % 4) * 3 });
+}
+
+function buildVillageHouse(data, startX, startY, startZ) {
+  const getIdx = (x, y, z) => x + CHUNK_SIZE * ((y - Y_MIN) + CHUNK_HEIGHT * z);
+  for (let dx = 0; dx < 5; dx++) {
+    for (let dz = 0; dz < 5; dz++) {
+      const bx = startX + dx, bz = startZ + dz;
+      if (bx >= CHUNK_SIZE || bz >= CHUNK_SIZE) continue;
+      data[getIdx(bx, startY, bz)] = BLOCK.COBBLESTONE;
+      for (let dy = 1; dy <= 4; dy++) {
+        const isWall = (dx === 0 || dx === 4 || dz === 0 || dz === 4);
+        const isDoor = (dx === 2 && dz === 0 && dy <= 2);
+        const isWindow = (isWall && dy === 2 && (dx === 2 || dz === 2) && !isDoor);
+        if (isDoor) data[getIdx(bx, startY + dy, bz)] = BLOCK.AIR;
+        else if (isWindow) data[getIdx(bx, startY + dy, bz)] = BLOCK.GLASS;
+        else if (isWall) data[getIdx(bx, startY + dy, bz)] = BLOCK.PLANKS;
+        else data[getIdx(bx, startY + dy, bz)] = BLOCK.AIR;
+      }
+      data[getIdx(bx, startY + 5, bz)] = BLOCK.WOOD;
+    }
+  }
+  if (startX + 3 < CHUNK_SIZE && startZ + 3 < CHUNK_SIZE) {
+    data[getIdx(startX + 1, startY + 1, startZ + 3)] = BLOCK.BED;
+    data[getIdx(startX + 3, startY + 1, startZ + 3)] = BLOCK.FURNACE;
+    data[getIdx(startX + 1, startY + 1, startZ + 1)] = BLOCK.CRAFTING_TABLE;
+    data[getIdx(startX + 3, startY + 1, startZ + 1)] = BLOCK.CHEST;
+    data[getIdx(startX + 2, startY + 1, startZ + 3)] = BLOCK.BREWING_STAND;
+  }
+}
+
+function buildNetherBastion(data, startX, startY, startZ) {
+  const getIdx = (x, y, z) => x + CHUNK_SIZE * ((y - Y_MIN) + CHUNK_HEIGHT * z);
+  for (let dx = 0; dx < 7; dx++) {
+    for (let dz = 0; dz < 7; dz++) {
+      const bx = startX + dx, bz = startZ + dz;
+      if (bx >= CHUNK_SIZE || bz >= CHUNK_SIZE) continue;
+      data[getIdx(bx, startY, bz)] = BLOCK.BLACKSTONE;
+      for (let dy = 1; dy <= 6; dy++) {
+        const isWall = (dx === 0 || dx === 6 || dz === 0 || dz === 6);
+        const isEntrance = (dx === 3 && dz === 0 && dy <= 3);
+        if (isEntrance) data[getIdx(bx, startY + dy, bz)] = BLOCK.AIR;
+        else if (isWall) {
+          data[getIdx(bx, startY + dy, bz)] = (Math.random() < 0.22) ? BLOCK.GILDED_BLACKSTONE : BLOCK.BLACKSTONE;
+        } else {
+          data[getIdx(bx, startY + dy, bz)] = BLOCK.AIR;
+        }
+      }
+      if (dx === 0 || dx === 6 || dz === 0 || dz === 6) {
+        data[getIdx(bx, startY + 7, bz)] = BLOCK.GILDED_BLACKSTONE;
+      }
+    }
+  }
+  if (startX + 4 < CHUNK_SIZE && startZ + 4 < CHUNK_SIZE) {
+    data[getIdx(startX + 3, startY + 1, startZ + 4)] = BLOCK.BASTION_CHEST;
+    data[getIdx(startX + 2, startY + 1, startZ + 4)] = BLOCK.GILDED_BLACKSTONE;
+    data[getIdx(startX + 4, startY + 1, startZ + 4)] = BLOCK.GILDED_BLACKSTONE;
+  }
+}
+
+function buildNetherFortress(data, startX, startY, startZ) {
+  const getIdx = (x, y, z) => x + CHUNK_SIZE * ((y - Y_MIN) + CHUNK_HEIGHT * z);
+  for (let dx = 0; dx < 6; dx++) {
+    for (let dz = 0; dz < 6; dz++) {
+      const bx = startX + dx, bz = startZ + dz;
+      if (bx >= CHUNK_SIZE || bz >= CHUNK_SIZE) continue;
+      for (let y = Y_MIN + 1; y <= startY; y++) {
+        if ((dx === 0 || dx === 5) && (dz === 0 || dz === 5)) {
+          data[getIdx(bx, y, bz)] = BLOCK.NETHER_BRICK;
+        }
+      }
+      data[getIdx(bx, startY, bz)] = BLOCK.NETHER_BRICK;
+      if (dx === 0 || dx === 5) data[getIdx(bx, startY + 1, bz)] = BLOCK.NETHER_BRICK;
+    }
+  }
+}
+
+function buildNetherFungi(data, x, y, z, isWarped) {
+  const getIdx = (lx, ly, lz) => lx + CHUNK_SIZE * ((ly - Y_MIN) + CHUNK_HEIGHT * lz);
+  const stem = isWarped ? BLOCK.WARPED_STEM : BLOCK.CRIMSON_STEM;
+  const cap = isWarped ? BLOCK.WARPED_WART : BLOCK.WART_BLOCK;
+  const h = 4 + Math.floor(Math.random() * 2);
+  for (let ty = 0; ty < h; ty++) if (y + ty < Y_MAX - 2) data[getIdx(x, y + ty, z)] = stem;
+  for (let ly = y + h - 1; ly <= y + h + 1; ly++) {
+    const r = (ly === y + h + 1) ? 1 : 2;
+    for (let lx = x - r; lx <= x + r; lx++) {
+      for (let lz = z - r; lz <= z + r; lz++) {
+        if (lx >= 0 && lx < CHUNK_SIZE && lz >= 0 && lz < CHUNK_SIZE && ly < Y_MAX - 2) {
+          if (data[getIdx(lx, ly, lz)] === BLOCK.AIR) data[getIdx(lx, ly, lz)] = cap;
+        }
+      }
+    }
+  }
+}
+
+function generateChunkData(cx, cz) {
+  const data = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+  const getIdx = (x, y, z) => x + CHUNK_SIZE * ((y - Y_MIN) + CHUNK_HEIGHT * z);
+
+  // 1. THE END
+  if (currentDimension === 'The End') {
+    for (let x = 0; x < CHUNK_SIZE; x++) {
+      for (let z = 0; z < CHUNK_SIZE; z++) {
+        const wx = cx * CHUNK_SIZE + x, wz = cz * CHUNK_SIZE + z;
+        const distFromCenter = Math.hypot(wx, wz);
+        data[getIdx(x, Y_MIN, z)] = BLOCK.BEDROCK;
+        if (distFromCenter < 40) {
+          const islandThickness = Math.max(0, Math.floor((40 - distFromCenter) * 0.35));
+          for (let y = 6; y <= 6 + islandThickness; y++) data[getIdx(x, y, z)] = BLOCK.END_STONE;
+        }
+        for (const p of END_PILLAR_POSITIONS) {
+          if (Math.abs(wx - p.x) <= 1 && Math.abs(wz - p.z) <= 1) {
+            for (let y = 6; y <= p.height; y++) data[getIdx(x, y, z)] = BLOCK.OBSIDIAN;
+            if (wx === p.x && wz === p.z) data[getIdx(x, p.height + 1, z)] = BLOCK.HEALING_CRYSTAL;
+          }
+        }
+      }
+    }
+    return data;
+  }
+
+  // 2. NETHER
+  if (currentDimension === 'Nether') {
+    let structureBuilt = false;
+    for (let x = 0; x < CHUNK_SIZE; x++) {
+      for (let z = 0; z < CHUNK_SIZE; z++) {
+        const wx = cx * CHUNK_SIZE + x, wz = cz * CHUNK_SIZE + z;
+        const nBiome = getBiome(wx, wz);
+        const hNoise = (Perlin.noise2D(wx * 0.04, wz * 0.04) + 1) * 0.5;
+        const floorY = Math.floor(Y_MIN + 14 + hNoise * 8);
+        const lavaLevel = Y_MIN + 16;
+
+        data[getIdx(x, Y_MIN, z)] = BLOCK.BEDROCK;
+        data[getIdx(x, Y_MAX - 1, z)] = BLOCK.BEDROCK;
+
+        for (let y = Y_MIN + 1; y < Y_MAX - 1; y++) {
+          const idx = getIdx(x, y, z);
+          if (y >= Y_MAX - 4) {
+            data[idx] = (y === Y_MAX - 4 && Math.random() < 0.04) ? BLOCK.GLOWSTONE : BLOCK.NETHERRACK;
+            continue;
+          }
+          if (y > floorY) {
+            data[idx] = (y <= lavaLevel) ? BLOCK.LAVA : BLOCK.AIR;
+            continue;
+          }
+          if (y === floorY) {
+            if (nBiome === 'CRIMSON FOREST') data[idx] = BLOCK.CRIMSON_NYLIUM;
+            else if (nBiome === 'WARPED FOREST') data[idx] = BLOCK.WARPED_NYLIUM;
+            else if (nBiome === 'SOUL SAND VALLEY') data[idx] = BLOCK.SOUL_SAND;
+            else data[idx] = (Math.random() < 0.25) ? BLOCK.MAGMA_BLOCK : BLOCK.BASALT;
+          } else if (y >= floorY - 3) {
+            if (nBiome === 'SOUL SAND VALLEY') data[idx] = (Math.random() < 0.15) ? BLOCK.BONE_BLOCK : BLOCK.SOUL_SAND;
+            else if (nBiome === 'BASALT DELTAS') data[idx] = BLOCK.BLACKSTONE;
+            else data[idx] = BLOCK.NETHERRACK;
+          } else {
+            data[idx] = BLOCK.NETHERRACK;
+          }
+        }
+
+        if (x > 2 && x < CHUNK_SIZE - 8 && z > 2 && z < CHUNK_SIZE - 8 && floorY >= lavaLevel) {
+          if (!structureBuilt && Math.random() < 0.015) {
+            if (Math.random() < 0.65) {
+              buildNetherBastion(data, x, floorY, z);
+              setTimeout(() => spawnMob('piglin_brute', wx + 3.5, floorY + 2, wz + 3.5), 120);
+            } else {
+              buildNetherFortress(data, x, floorY + 2, z);
+              setTimeout(() => spawnMob('blaze', wx + 3.0, floorY + 4, wz + 3.0), 120);
+            }
+            structureBuilt = true;
+          } else if ((nBiome === 'CRIMSON FOREST' || nBiome === 'WARPED FOREST') && Math.random() < 0.04) {
+            buildNetherFungi(data, x, floorY + 1, z, nBiome === 'WARPED FOREST');
+          }
+        }
+      }
+    }
+    return data;
+  }
+
+  // 3. OVERWORLD: Rarer, narrower caves so diamonds remain challenging to find + common livestock
+  let villageSpawned = false;
+  for (let x = 0; x < CHUNK_SIZE; x++) {
+    for (let z = 0; z < CHUNK_SIZE; z++) {
+      const wx = cx * CHUNK_SIZE + x, wz = cz * CHUNK_SIZE + z;
+      const biome = getBiome(wx, wz);
+      let height = 12;
+      const n = (Perlin.noise2D(wx * 0.035, wz * 0.035) + 1) * 0.5;
+      if (biome === 'OCEAN') height = Math.floor(SEA_LEVEL - 2 - n * 5);
+      else if (biome === 'DESERT') height = Math.floor(SEA_LEVEL + 2 + n * 6);
+      else if (biome === 'FOREST') height = Math.floor(SEA_LEVEL + 4 + n * 10);
+      else height = Math.floor(SEA_LEVEL + 3 + n * 7);
+
+      for (let y = Y_MIN; y < Y_MAX; y++) {
+        const idx = getIdx(x, y, z);
+        if (y === Y_MIN) { data[idx] = BLOCK.BEDROCK; continue; }
+        if (y > height) { data[idx] = (y <= SEA_LEVEL) ? BLOCK.WATER : BLOCK.AIR; continue; }
+
+        const isSubsurface = (y < height - 4);
+
+        // Rarer, modest cave tunnels (tighter threshold & regional cave mask)
+        if (isSubsurface) {
+          const caveRegion = Perlin.noise2D(wx * 0.015 + 310.0, wz * 0.015 + 310.0);
+          if (caveRegion > 0.25) {
+            const n1 = Perlin.noise3D(wx * 0.048, y * 0.068, wz * 0.048);
+            const n2 = Perlin.noise3D(wx * 0.048 + 53.7, y * 0.068 + 19.3, wz * 0.048 + 91.1);
+            const tunnelDist = n1 * n1 + n2 * n2;
+            const lavaPoolMask = Perlin.noise2D(wx * 0.025 + 200.0, wz * 0.025 + 200.0);
+
+            if (tunnelDist < 0.0055) {
+              if (y <= -24 && lavaPoolMask > 0.1) data[idx] = BLOCK.LAVA;
+              else data[idx] = BLOCK.AIR;
+              continue;
+            }
+          }
+        }
+
+        if (y === height) data[idx] = (biome === 'DESERT' || y < SEA_LEVEL + 1) ? BLOCK.SAND : BLOCK.GRASS;
+        else if (y >= height - 3) data[idx] = (biome === 'DESERT') ? BLOCK.SAND : BLOCK.DIRT;
+        else {
+          const r = Math.random();
+          if (y < -14 && r < 0.012) data[idx] = BLOCK.DIAMOND_ORE;
+          else if (r < 0.035) data[idx] = BLOCK.COAL_ORE;
+          else if (r < 0.065) data[idx] = BLOCK.IRON_ORE;
+          else data[idx] = BLOCK.STONE;
+        }
+      }
+
+      if (x > 2 && x < CHUNK_SIZE - 7 && z > 2 && z < CHUNK_SIZE - 7) {
+        if (biome === 'PLAINS' && !villageSpawned && Math.random() < 0.025 && height >= SEA_LEVEL + 1) {
+          villageSpawned = { lx: x, ly: height, lz: z, wx: wx, wz: wz };
+        } else if ((biome === 'FOREST' && Math.random() < 0.035) || (biome === 'PLAINS' && Math.random() < 0.008)) {
+          if (height >= SEA_LEVEL + 1 && data[getIdx(x, height, z)] === BLOCK.GRASS) buildTreeInMemory(data, x, height + 1, z);
+        } else if (biome === 'DESERT' && Math.random() < 0.015 && height >= SEA_LEVEL + 1) {
+          data[getIdx(x, height + 1, z)] = BLOCK.CACTUS;
+          data[getIdx(x, height + 2, z)] = BLOCK.CACTUS;
+          data[getIdx(x, height + 3, z)] = BLOCK.CACTUS;
+        }
+
+        // Common Livestock Spawning (Cows, Sheep, Chickens) on Grass
+        if ((biome === 'PLAINS' || biome === 'FOREST') && height >= SEA_LEVEL + 1 && Math.random() < 0.014) {
+          const animals = ['cow', 'sheep', 'chicken'];
+          const chosen = animals[Math.floor(Math.random() * animals.length)];
+          setTimeout(() => spawnMob(chosen, wx + 0.5, height + 1.5, wz + 0.5), 100);
+        }
+      }
+    }
+  }
+  if (villageSpawned) {
+    buildVillageHouse(data, villageSpawned.lx, villageSpawned.ly, villageSpawned.lz);
+    const v = villageSpawned;
+    setTimeout(() => {
+      spawnMob('villager', v.wx + 2.5, v.ly + 1.5, v.wz + 2.5);
+      spawnMob('villager', v.wx + 3.0, v.ly + 1.5, v.wz + 4.5);
+      spawnMob('iron_golem', v.wx + 6.0, v.ly + 1.5, v.wz + 6.0);
+    }, 120);
+  }
+  return data;
+}
+
+function buildTreeInMemory(data, x, y, z) {
+  const getIdx = (lx, ly, lz) => lx + CHUNK_SIZE * ((ly - Y_MIN) + CHUNK_HEIGHT * lz);
+  const trunkHeight = 4 + Math.floor(Math.random() * 2);
+  for (let ty = 0; ty < trunkHeight; ty++) if (y + ty < Y_MAX) data[getIdx(x, y + ty, z)] = BLOCK.WOOD;
+  const leafTop = y + trunkHeight;
+  for (let ly = leafTop - 2; ly <= leafTop + 1; ly++) {
+    const radius = (ly >= leafTop) ? 1 : 2;
+    for (let lx = x - radius; lx <= x + radius; lx++) {
+      for (let lz = z - radius; lz <= z + radius; lz++) {
+        if (lx >= 0 && lx < CHUNK_SIZE && lz >= 0 && lz < CHUNK_SIZE && ly < Y_MAX) {
+          const idx = getIdx(lx, ly, lz);
+          if (data[idx] === BLOCK.AIR) data[idx] = BLOCK.LEAVES;
+        }
+      }
+    }
+  }
+}
+
+const faceDirs = [
+  { dir: [ 0,  0, -1], corners: [[0,0,0],[0,1,0],[1,1,0],[1,0,0]], normal: [ 0, 0,-1] },
+  { dir: [ 0,  0,  1], corners: [[1,0,1],[1,1,1],[0,1,1],[0,0,1]], normal: [ 0, 0, 1] },
+  { dir: [ 0, -1,  0], corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], normal: [ 0,-1, 0] },
+  { dir: [ 0,  1,  0], corners: [[0,1,0],[0,1,1],[1,1,1],[1,1,0]], normal: [ 0, 1, 0] },
+  { dir: [-1,  0,  0], corners: [[0,0,1],[0,1,1],[0,1,0],[0,0,0]], normal: [-1, 0, 0] },
+  { dir: [ 1,  0,  0], corners: [[1,0,0],[1,1,0],[1,1,1],[1,0,1]], normal: [ 1, 0, 0] }
+];
+
+function rebuildChunkMesh(cx, cz) {
+  const chunk = chunks.get(chunkKey(cx, cz));
+  if (!chunk) return;
+  if (chunk.group) scene.remove(chunk.group);
+
+  const chunkGroup = new THREE.Group();
+  const subGeoms = {};
+
+  for (let x = 0; x < CHUNK_SIZE; x++) {
+    for (let iy = 0; iy < CHUNK_HEIGHT; iy++) {
+      const y = iy + Y_MIN;
+      for (let z = 0; z < CHUNK_SIZE; z++) {
+        const id = chunk.data[x + CHUNK_SIZE * (iy + CHUNK_HEIGHT * z)];
+        if (id === BLOCK.AIR) continue;
+        const def = BLOCK_DEFS[id];
+        const wx = cx * CHUNK_SIZE + x, wz = cz * CHUNK_SIZE + z;
+
+        for (let d = 0; d < faceDirs.length; d++) {
+          const face = faceDirs[d];
+          const nx = wx + face.dir[0], ny = y + face.dir[1], nz = wz + face.dir[2];
+          const neighbor = getBlock(nx, ny, nz);
+          if (neighbor !== BLOCK.AIR && !BLOCK_DEFS[neighbor]?.transparent) continue;
+          if (def.transparent && neighbor === id) continue;
+          if (def.fluid && neighbor === id) continue;
+
+          let targetTexKey = def.texId;
+          if (d === 3 && def.topTexId) targetTexKey = def.topTexId;
+
+          if (!subGeoms[targetTexKey]) subGeoms[targetTexKey] = { positions: [], normals: [], uvs: [], indices: [], offset: 0, isTrans: !!def.transparent, blockId: id };
+          const g = subGeoms[targetTexKey];
+          for (const c of face.corners) { g.positions.push(wx + c[0], y + c[1], wz + c[2]); g.normals.push(face.normal[0], face.normal[1], face.normal[2]); }
+          g.uvs.push(0, 0, 0, 1, 1, 1, 1, 0);
+          g.indices.push(g.offset, g.offset + 1, g.offset + 2, g.offset, g.offset + 2, g.offset + 3);
+          g.offset += 4;
+        }
+      }
+    }
+  }
+
+  for (const [texKey, g] of Object.entries(subGeoms)) {
+    if (g.positions.length === 0) continue;
+    const texObj = TextureFactory.createCanvasTexture(texKey);
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(g.positions, 3));
+    geom.setAttribute('normal', new THREE.Float32BufferAttribute(g.normals, 3));
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(g.uvs, 2));
+    geom.setIndex(g.indices);
+
+    // See-through Water (0.58 opacity) and Semi-Translucent Lava (0.82 opacity)
+    const op = (g.blockId === BLOCK.PORTAL) ? 0.75
+             : (g.blockId === BLOCK.GLASS)  ? 0.55
+             : (g.blockId === BLOCK.WATER)  ? 0.58
+             : (g.blockId === BLOCK.LAVA)   ? 0.82
+             : 1.0;
+
+    const mat = new THREE.MeshLambertMaterial({
+      map: texObj.texture,
+      transparent: g.isTrans,
+      opacity: op,
+      depthWrite: !g.isTrans,
+      side: (g.blockId === BLOCK.WATER || g.blockId === BLOCK.LAVA) ? THREE.DoubleSide : THREE.FrontSide
+    });
+    chunkGroup.add(new THREE.Mesh(geom, mat));
+  }
+  chunk.group = chunkGroup;
+  scene.add(chunkGroup);
+}
+
+function updateWorldChunks(px, pz) {
+  const currentChunkX = Math.floor(px / CHUNK_SIZE), currentChunkZ = Math.floor(pz / CHUNK_SIZE);
+  for (let dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
+    for (let dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
+      const cx = currentChunkX + dx, cz = currentChunkZ + dz;
+      const k = chunkKey(cx, cz);
+      if (!chunks.has(k)) {
+        const data = generateChunkData(cx, cz);
+        chunks.set(k, { data, group: null });
+        rebuildChunkMesh(cx, cz);
+      }
+    }
+  }
+}
+
+updateWorldChunks(0, 0);
+
+function findHighestSurfaceBlock(wx, wz) {
+  for (let y = Y_MAX - 1; y >= Y_MIN; y--) if (isSolid(wx, y, wz)) return y;
+  return 15;
+}
+const spawnY = findHighestSurfaceBlock(0, 0) + 2.5;
+let respawnPoint = { x: 0.5, y: spawnY, z: 0.5 };
+
+// --- 4. INVENTORY, HUNGER, FOOD, POTIONS, ENCHANTMENTS & CRAFTING ---
+const hotbar = Array(9).fill(null).map(() => ({ item: null, count: 0, enchant: null }));
+const inventory = Array(27).fill(null).map(() => ({ item: null, count: 0, enchant: null }));
+const armorSlots = Array(4).fill(null).map(() => ({ item: null, count: 0, enchant: null }));
+const craftingGrid = Array(9).fill(null).map(() => ({ item: null, count: 0, enchant: null }));
+let activeCraftResult = null;
+
+hotbar[0] = { item: 'sword_iron', count: 1, enchant: null };
+hotbar[1] = { item: 'pickaxe_iron', count: 1, enchant: null };
+hotbar[2] = { item: 'pistol', count: 1, enchant: null };
+hotbar[3] = { item: 'ammo_pistol', count: 64, enchant: null };
+hotbar[4] = { item: 'cooked_beef', count: 8, enchant: null };
+hotbar[5] = { item: 'potion_fire_res', count: 2, enchant: null };
+hotbar[6] = { item: 'brewing_stand', count: 1, enchant: null };
+hotbar[7] = { item: 'enchanting_table', count: 1, enchant: null };
+hotbar[8] = { item: 'ender_pearl', count: 16, enchant: null };
+inventory[0] = { item: 'diamond', count: 12, enchant: null };
+inventory[1] = { item: 'iron_ingot', count: 24, enchant: null };
+inventory[2] = { item: 'gold_ingot', count: 12, enchant: null };
+inventory[3] = { item: 'blaze_powder', count: 16, enchant: null };
+inventory[4] = { item: 'nether_wart', count: 16, enchant: null };
+inventory[5] = { item: 'magma_cream', count: 8, enchant: null };
+
+let selectedSlot = 0, draggedSlot = null;
+const dragGhost = document.getElementById('drag-ghost'), ghostCanvas = document.getElementById('ghost-canvas'), ghostCount = document.getElementById('ghost-count');
+
+const ALL_CREATIVE_ITEMS = [
+  'dragon_egg',
+  'sword_wood', 'sword_stone', 'sword_iron', 'sword_gold', 'sword_diamond',
+  'pickaxe_wood', 'pickaxe_stone', 'pickaxe_iron', 'pickaxe_gold', 'pickaxe_diamond',
+  'pistol', 'shotgun', 'rifle', 'sniper', 'ammo_pistol', 'ammo_shotgun', 'ammo_rifle',
+  'cooked_beef', 'cooked_mutton', 'cooked_chicken', 'raw_beef', 'raw_mutton', 'raw_chicken', 'golden_apple',
+  'potion_fire_res', 'potion_resistance', 'potion_health', 'potion_regen', 'potion_strength', 'potion_swiftness',
+  'brewing_stand', 'enchanting_table', 'nether_wart', 'blaze_powder', 'magma_cream', 'ghast_tear', 'glowstone_dust',
+  'gunpowder', 'emerald', 'ender_pearl', 'flint_and_steel', 'bucket', 'water_bucket', 'lava_bucket', 'blaze_rod', 'eye_of_ender',
+  'dirt', 'stone', 'cobblestone', 'wood', 'planks', 'wool', 'leaves', 'sand', 'cactus',
+  'glass', 'coal_ore', 'iron_ore', 'diamond_ore', 'obsidian', 'bedrock',
+  'netherrack', 'crimson_nylium', 'crimson_stem', 'wart_block', 'warped_nylium', 'warped_stem', 'warped_wart',
+  'soul_sand', 'bone_block', 'basalt', 'blackstone', 'gilded_blackstone', 'magma_block', 'glowstone',
+  'nether_brick', 'end_stone', 'end_portal_frame', 'bed', 'furnace', 'chest', 'crafting_table',
+  'diamond', 'iron_ingot', 'gold_ingot', 'coal', 'leather', 'feather', 'stick',
+  'helmet_leather', 'chest_leather', 'legs_leather', 'boots_leather',
+  'helmet_iron', 'chest_iron', 'legs_iron', 'boots_iron',
+  'helmet_diamond', 'chest_diamond', 'legs_diamond', 'boots_diamond'
+];
+
+const RECIPES = [
+  { name: "Oak Planks (x4)", output: 'planks', count: 4, pattern: [ ['wood'] ] },
+  { name: "Sticks (x4)", output: 'stick', count: 4, pattern: [ ['planks'], ['planks'] ] },
+  { name: "Blaze Powder (x2)", output: 'blaze_powder', count: 2, pattern: [ ['blaze_rod'] ] },
+  { name: "Brewing Stand", output: 'brewing_stand', count: 1, pattern: [ [null, 'blaze_rod', null], ['cobblestone', 'cobblestone', 'cobblestone'] ] },
+  { name: "Enchanting Table", output: 'enchanting_table', count: 1, pattern: [ [null, 'diamond', null], ['diamond', 'obsidian', 'diamond'], ['obsidian', 'obsidian', 'obsidian'] ] },
+  { name: "Wooden Sword", output: 'sword_wood', count: 1, pattern: [ ['planks'], ['planks'], ['stick'] ] },
+  { name: "Stone Sword", output: 'sword_stone', count: 1, pattern: [ ['cobblestone'], ['cobblestone'], ['stick'] ] },
+  { name: "Iron Sword", output: 'sword_iron', count: 1, pattern: [ ['iron_ingot'], ['iron_ingot'], ['stick'] ] },
+  { name: "Golden Sword", output: 'sword_gold', count: 1, pattern: [ ['gold_ingot'], ['gold_ingot'], ['stick'] ] },
+  { name: "Diamond Sword", output: 'sword_diamond', count: 1, pattern: [ ['diamond'], ['diamond'], ['stick'] ] },
+  { name: "Wooden Pickaxe", output: 'pickaxe_wood', count: 1, pattern: [ ['planks', 'planks', 'planks'], [null, 'stick', null], [null, 'stick', null] ] },
+  { name: "Stone Pickaxe", output: 'pickaxe_stone', count: 1, pattern: [ ['cobblestone', 'cobblestone', 'cobblestone'], [null, 'stick', null], [null, 'stick', null] ] },
+  { name: "Iron Pickaxe", output: 'pickaxe_iron', count: 1, pattern: [ ['iron_ingot', 'iron_ingot', 'iron_ingot'], [null, 'stick', null], [null, 'stick', null] ] },
+  { name: "Golden Pickaxe", output: 'pickaxe_gold', count: 1, pattern: [ ['gold_ingot', 'gold_ingot', 'gold_ingot'], [null, 'stick', null], [null, 'stick', null] ] },
+  { name: "Diamond Pickaxe", output: 'pickaxe_diamond', count: 1, pattern: [ ['diamond', 'diamond', 'diamond'], [null, 'stick', null], [null, 'stick', null] ] },
+  { name: "Tactical Pistol", output: 'pistol', count: 1, pattern: [ ['iron_ingot', 'iron_ingot'], ['iron_ingot', 'flint_and_steel'], [null, 'iron_ingot'] ] },
+  { name: "Pump Shotgun", output: 'shotgun', count: 1, pattern: [ ['iron_ingot', 'iron_ingot', 'iron_ingot'], ['wood', 'iron_ingot', null], ['wood', null, null] ] },
+  { name: "Pistol Ammo (x16)", output: 'ammo_pistol', count: 16, pattern: [ ['iron_ingot'], ['gunpowder'] ] },
+  { name: "Shotgun Shells (x8)", output: 'ammo_shotgun', count: 8, pattern: [ ['iron_ingot', 'gunpowder'], ['gunpowder', 'planks'] ] },
+  { name: "Rifle Ammo (x32)", output: 'ammo_rifle', count: 32, pattern: [ ['iron_ingot', 'gunpowder'], ['iron_ingot', 'gunpowder'] ] },
+  { name: "Eye of Ender", output: 'eye_of_ender', count: 1, pattern: [ ['blaze_powder', 'ender_pearl'] ] },
+  { name: "Iron Bucket", output: 'bucket', count: 1, pattern: [ ['iron_ingot', null, 'iron_ingot'], [null, 'iron_ingot', null] ] },
+  { name: "Bed", output: 'bed', count: 1, pattern: [ ['wool', 'wool', 'wool'], ['planks', 'planks', 'planks'] ] },
+  { name: "Furnace", output: 'furnace', count: 1, pattern: [ ['cobblestone', 'cobblestone', 'cobblestone'], ['cobblestone', null, 'cobblestone'], ['cobblestone', 'cobblestone', 'cobblestone'] ] },
+  { name: "Chest", output: 'chest', count: 1, pattern: [ ['planks', 'planks', 'planks'], ['planks', null, 'planks'], ['planks', 'planks', 'planks'] ] },
+  { name: "Crafting Table", output: 'crafting_table', count: 1, pattern: [ ['planks', 'planks'], ['planks', 'planks'] ] }
+];
+
+// --- HUNGER & SATURATION SYSTEM ---
+// Hunger starts at 10.0, Saturation starts at 10.0.
+// Sprinting costs 0.5 saturation/sec; Jumping costs 0.5 saturation/jump.
+// When saturation drops to 0, 0.5 hunger goes down. When hunger hits 0, take 10 dmg/sec.
+function spendSaturation(amount) {
+  if (isCreativeMode) return;
+  if (player.hunger <= 0) {
+    player.hunger = 0;
+    player.saturation = 0;
+    updateHungerHUD();
+    return;
+  }
+  player.saturation -= amount;
+  while (player.saturation <= 0 && player.hunger > 0) {
+    player.hunger = Math.max(0, player.hunger - 0.5);
+    if (player.hunger > 0) {
+      player.saturation += 50.0;
+    } else {
+      player.saturation = 0;
+    }
+  }
+  updateHungerHUD();
+}
+
+function eatFood(foodKey) {
+  const f = FOOD_STATS[foodKey];
+  if (!f) return;
+  if (player.hunger >= 10 && player.saturation >= 50 && foodKey !== 'golden_apple') return;
+  SoundEngine.init(); SoundEngine.playEat();
+  player.hunger = Math.min(10.0, player.hunger + f.hunger);
+  player.saturation = Math.min(50.0, player.saturation + f.sat);
+
+  if (f.poisonChance && Math.random() < f.poisonChance) {
+    activeEffects.poison = 10;
+    SoundEngine.playHit();
+    updateEffectsHUD();
+  }
+
+  if (foodKey === 'golden_apple') {
+    player.health = Math.min(100, player.health + 40);
+    activeEffects.regen = 15; activeEffects.resistance = 30;
+    document.getElementById('health-bar-fill').style.width = player.health + '%';
+    document.getElementById('hp-val').textContent = `${Math.ceil(player.health)}/100`;
+    updateEffectsHUD();
+  }
+
+  if (!isCreativeMode) {
+    hotbar[selectedSlot].count--;
+    if (hotbar[selectedSlot].count <= 0) { hotbar[selectedSlot].item = null; hotbar[selectedSlot].enchant = null; }
+    renderHotbar();
+  }
+  updateHungerHUD();
+}
+
+function updateHungerHUD() {
+  document.getElementById('hunger-val').textContent = `${player.hunger.toFixed(1)}/10`;
+  document.getElementById('sat-val').textContent = `${player.saturation.toFixed(1)}/50`;
+  document.getElementById('hunger-bar-fill').style.width = `${(player.hunger / 10) * 100}%`;
+  document.getElementById('sat-bar-fill').style.width = `${(player.saturation / 50) * 100}%`;
+}
+
+// --- 5. POTION EFFECTS & BREWING SYSTEM ---
+const activeEffects = {};
+
+const POTION_DEFS = {
+  potion_fire_res:   { name: "Fire Resistance (60s)", reagent: 'magma_cream',    desc: "1 Blaze Powder + 1 Magma Cream" },
+  potion_resistance: { name: "Resistance II (45s)",   reagent: 'iron_ingot',     desc: "1 Blaze Powder + 1 Iron Ingot" },
+  potion_health:     { name: "Instant Health (+50)",  reagent: 'golden_apple',   desc: "1 Blaze Powder + 1 Golden Apple" },
+  potion_regen:      { name: "Regeneration (25s)",    reagent: 'ghast_tear',     desc: "1 Blaze Powder + 1 Ghast Tear" },
+  potion_strength:   { name: "Strength II (45s)",     reagent: 'nether_wart',    desc: "1 Blaze Powder + 1 Nether Wart" },
+  potion_swiftness:  { name: "Swiftness II (45s)",    reagent: 'glowstone_dust', desc: "1 Blaze Powder + 1 Glowstone Dust" }
+};
+
+function drinkPotion(potionKey) {
+  SoundEngine.init(); SoundEngine.playMagic();
+  if (potionKey === 'potion_fire_res') activeEffects.fire_res = 60;
+  else if (potionKey === 'potion_resistance') activeEffects.resistance = 45;
+  else if (potionKey === 'potion_health') {
+    player.health = Math.min(100, player.health + 50);
+    document.getElementById('health-bar-fill').style.width = player.health + '%';
+    document.getElementById('hp-val').textContent = `${Math.ceil(player.health)}/100`;
+  }
+  else if (potionKey === 'potion_regen') activeEffects.regen = 25;
+  else if (potionKey === 'potion_strength') activeEffects.strength = 45;
+  else if (potionKey === 'potion_swiftness') activeEffects.swiftness = 45;
+
+  if (!isCreativeMode) {
+    hotbar[selectedSlot].count--;
+    if (hotbar[selectedSlot].count <= 0) { hotbar[selectedSlot].item = null; hotbar[selectedSlot].enchant = null; }
+    renderHotbar();
+  }
+  updateEffectsHUD();
+}
+
+function updateEffects(dt) {
+  let changed = false;
+  for (const key of Object.keys(activeEffects)) {
+    activeEffects[key] -= dt;
+    if (key === 'regen' && activeEffects[key] > 0 && player.health < 100) {
+      player.health = Math.min(100, player.health + 8.0 * dt);
+      document.getElementById('health-bar-fill').style.width = player.health + '%';
+      document.getElementById('hp-val').textContent = `${Math.ceil(player.health)}/100`;
+    }
+    if (key === 'poison' && activeEffects[key] > 0 && !isCreativeMode) {
+      if (player.health > 1) {
+        player.health = Math.max(1, player.health - 3.5 * dt);
+        document.getElementById('health-bar-fill').style.width = player.health + '%';
+        document.getElementById('hp-val').textContent = `${Math.ceil(player.health)}/100`;
+      }
+      spendSaturation(0.6 * dt);
+    }
+    if (activeEffects[key] <= 0) { delete activeEffects[key]; changed = true; }
+    else changed = true;
+  }
+  if (changed) updateEffectsHUD();
+}
+
+function updateEffectsHUD() {
+  const box = document.getElementById('effects-hud');
+  box.innerHTML = '';
+  const labels = {
+    fire_res: "Fire Resistance", resistance: "Resistance II", regen: "Regeneration",
+    strength: "Strength II", swiftness: "Swiftness II", poison: "Food Poisoning"
+  };
+  for (const [k, secs] of Object.entries(activeEffects)) {
+    const div = document.createElement('div');
+    div.className = 'effect-badge';
+    div.textContent = `${labels[k]}: ${Math.ceil(secs)}s`;
+    box.appendChild(div);
+  }
+  updateArmorHUD();
+}
+
+function openBrewingUI() {
+  isBrewingOpen = true; document.getElementById('brewing-modal').style.display = 'block';
+  blocker.style.display = 'none'; document.exitPointerLock();
+  const list = document.getElementById('brewing-list'); list.innerHTML = '';
+  for (const [pKey, pDef] of Object.entries(POTION_DEFS)) {
+    const row = document.createElement('div'); row.className = 'trade-row';
+    row.innerHTML = `<div style="font-weight:bold; color:#f43f5e;">${pDef.name}</div><div style="font-size:10px; color:#94a3b8;">(${pDef.desc})</div><button class="trade-btn" style="margin-left:auto; background:#e11d48;" onclick="brewPotion('${pKey}')">BREW</button>`;
+    list.appendChild(row);
+  }
+}
+function closeBrewingUI() { isBrewingOpen = false; document.getElementById('brewing-modal').style.display = 'none'; resumeGameplayLock(); }
+function brewPotion(pKey) {
+  const pDef = POTION_DEFS[pKey];
+  if ((countItemInInventory('blaze_powder') >= 1 && countItemInInventory(pDef.reagent) >= 1) || isCreativeMode) {
+    if (!isCreativeMode) { deductItem('blaze_powder', 1); deductItem(pDef.reagent, 1); }
+    addItemToInventory(pKey, 1); SoundEngine.playMagic(); renderAllGrids();
+  } else alert(`Need 1 Blaze Powder and 1 ${pDef.reagent.replace('_', ' ')}!`);
+}
+
+// --- 6. ENCHANTING TABLE SYSTEM ---
+const ENCHANTMENTS = [
+  { id: 'sharpness',  name: "Sharpness III (+6 Melee DMG)", costDiamonds: 2, valid: it => it && it.startsWith('sword_') },
+  { id: 'efficiency', name: "Efficiency III (2.5x Mining)", costDiamonds: 2, valid: it => it && it.startsWith('pickaxe') },
+  { id: 'fortune',    name: "Fortune III (3x Ore Drops)",   costDiamonds: 3, valid: it => it && it.startsWith('pickaxe') },
+  { id: 'power',      name: "Power III (+50% Gun DMG)",     costDiamonds: 3, valid: it => it && GUN_STATS[it] },
+  { id: 'protection', name: "Protection III (+15% DEF)",    costDiamonds: 2, valid: it => it && (it.startsWith('helmet_') || it.startsWith('chest_') || it.startsWith('legs_') || it.startsWith('boots_')) }
+];
+
+function openEnchantUI() {
+  isEnchantOpen = true; document.getElementById('enchant-modal').style.display = 'block';
+  blocker.style.display = 'none'; document.exitPointerLock();
+  const heldSlot = hotbar[selectedSlot];
+  document.getElementById('enchant-target-label').textContent = heldSlot.item ? heldSlot.item.toUpperCase() : 'EMPTY HAND';
+  const list = document.getElementById('enchant-list'); list.innerHTML = '';
+
+  ENCHANTMENTS.forEach(ench => {
+    const canApply = ench.valid(heldSlot.item);
+    const row = document.createElement('div'); row.className = 'trade-row';
+    row.innerHTML = `<div style="font-weight:bold; color:${canApply ? '#c084fc' : '#64748b'};">${ench.name}</div><div style="font-size:10px; color:#38bdf8;">(${ench.costDiamonds} Diamonds)</div><button class="trade-btn" style="margin-left:auto; background:${canApply ? '#9333ea' : '#334155'};" ${canApply ? '' : 'disabled'} onclick="applyEnchantment('${ench.id}', ${ench.costDiamonds})">ENCHANT</button>`;
+    list.appendChild(row);
+  });
+}
+function closeEnchantUI() { isEnchantOpen = false; document.getElementById('enchant-modal').style.display = 'none'; resumeGameplayLock(); }
+function applyEnchantment(enchId, cost) {
+  const heldSlot = hotbar[selectedSlot];
+  if (!heldSlot.item) return;
+  if (countItemInInventory('diamond') >= cost || isCreativeMode) {
+    if (!isCreativeMode) deductItem('diamond', cost);
+    heldSlot.enchant = { type: enchId, level: 3 };
+    SoundEngine.playMagic();
+    renderAllGrids(); updateArmorHUD();
+    openEnchantUI();
+  } else alert(`Need ${cost} Diamonds to enchant!`);
+}
+
+function calculatePlayerDefense() {
+  if (isCreativeMode) return 1.0;
+  let def = 0;
+  armorSlots.forEach(s => {
+    if (s.item && ARMOR_STATS[s.item]) {
+      def += ARMOR_STATS[s.item];
+      if (s.enchant && s.enchant.type === 'protection') def += 0.05;
+    }
+  });
+  if (activeEffects.resistance) def += 0.30;
+  return Math.min(0.88, def);
+}
+
+function updateArmorHUD() {
+  const def = calculatePlayerDefense(), pct = Math.round(def * 100);
+  document.getElementById('armor-val').textContent = isCreativeMode ? '100% (CREATIVE)' : `${pct}%`;
+  document.getElementById('armor-bar-fill').style.width = `${pct}%`;
+}
+
+function updateAmmoHUD() {
+  const heldItem = hotbar[selectedSlot].item, ammoContainer = document.getElementById('ammo-hud');
+  if (GUN_STATS[heldItem]) {
+    ammoContainer.style.display = 'block';
+    const gun = GUN_STATS[heldItem], clip = gunMagState[heldItem], reserve = countItemInInventory(gun.ammoType);
+    document.getElementById('ammo-clip').textContent = isReloading ? "RELOADING..." : clip;
+    document.getElementById('ammo-reserve').textContent = reserve;
+  } else ammoContainer.style.display = 'none';
+}
+
+function countItemInInventory(itemKey) {
+  let count = 0;
+  hotbar.concat(inventory).forEach(s => { if (s.item === itemKey) count += s.count; });
+  return count;
+}
+
+function renderSlotElement(el, slotData, defaultLabel = '') {
+  el.innerHTML = '';
+  el.classList.remove('enchanted');
+  if (slotData && slotData.item && slotData.count > 0) {
+    if (slotData.enchant) {
+      el.classList.add('enchanted');
+      const tag = document.createElement('span'); tag.className = 'ench-tag';
+      tag.textContent = slotData.enchant.type.slice(0,3).toUpperCase();
+      el.appendChild(tag);
+    }
+    const texObj = TextureFactory.createCanvasTexture(slotData.item);
+    const canvas = document.createElement('canvas'); canvas.className = 'slot-icon-canvas'; canvas.width = 16; canvas.height = 16;
+    canvas.getContext('2d').drawImage(texObj.canvas, 0, 0); el.appendChild(canvas);
+    if (slotData.count > 1) { const count = document.createElement('span'); count.className = 'count'; count.textContent = slotData.count; el.appendChild(count); }
+  } else if (defaultLabel) {
+    const label = document.createElement('span'); label.className = 'slot-label'; label.textContent = defaultLabel; el.appendChild(label);
+  }
+}
+
+function getSlotArrayByType(type) {
+  if (type === 'inv') return inventory;
+  if (type === 'craft') return craftingGrid;
+  if (type === 'armor') return armorSlots;
+  if (type === 'chest') return activeChestLoot;
+  return hotbar;
+}
+
+function transferSlotQuick(fromType, fromIndex) {
+  const fromArr = getSlotArrayByType(fromType);
+  const slot = fromArr[fromIndex];
+  if (!slot || !slot.item || slot.count <= 0) return;
+
+  if (fromType === 'chest') {
+    addItemToInventory(slot.item, slot.count, slot.enchant);
+    fromArr[fromIndex] = { item: null, count: 0, enchant: null };
+  } else {
+    // Move from player inventory/hotbar into chest
+    let left = slot.count;
+    if (!slot.enchant) {
+      for (const cs of activeChestLoot) {
+        if (cs.item === slot.item && !cs.enchant && cs.count < 64) {
+          const add = Math.min(64 - cs.count, left);
+          cs.count += add; left -= add;
+          if (left <= 0) break;
+        }
+      }
+    }
+    if (left > 0) {
+      for (let i = 0; i < activeChestLoot.length; i++) {
+        if (!activeChestLoot[i].item) {
+          activeChestLoot[i] = { item: slot.item, count: left, enchant: slot.enchant ? { ...slot.enchant } : null };
+          left = 0;
+          break;
+        }
+      }
+    }
+    if (left <= 0) {
+      fromArr[fromIndex] = { item: null, count: 0, enchant: null };
+    } else {
+      slot.count = left;
+    }
+  }
+  renderAllGrids();
+  if (isChestOpen) renderChestSlots();
+}
+
+function bindDragHandlers(el, type, index) {
+  el.onmousedown = (e) => {
+    if (e.button !== 0) return;
+    if (isChestOpen && e.shiftKey) {
+      transferSlotQuick(type, index);
+      return;
+    }
+    const targetArr = getSlotArrayByType(type);
+    const slot = targetArr[index];
+    if (slot && slot.item && slot.count > 0) {
+      draggedSlot = { type, index, data: { ...slot } };
+      const texObj = TextureFactory.createCanvasTexture(slot.item);
+      const gctx = ghostCanvas.getContext('2d'); gctx.clearRect(0, 0, 16, 16); gctx.drawImage(texObj.canvas, 0, 0);
+      ghostCount.textContent = slot.count > 1 ? slot.count : '';
+      dragGhost.style.display = 'flex'; dragGhost.style.left = e.clientX + 'px'; dragGhost.style.top = e.clientY + 'px';
+    }
+  };
+  el.onmouseenter = () => { if (draggedSlot) el.classList.add('drag-over'); };
+  el.onmouseleave = () => { el.classList.remove('drag-over'); };
+  el.onmouseup = () => {
+    if (!draggedSlot) return;
+    el.classList.remove('drag-over');
+    if (type === 'armor') {
+      const prefixes = ['helmet', 'chest', 'legs', 'boots'];
+      if (!draggedSlot.data.item.startsWith(prefixes[index])) { draggedSlot = null; dragGhost.style.display = 'none'; return; }
+    }
+    const sourceArr = getSlotArrayByType(draggedSlot.type);
+    const destArr = getSlotArrayByType(type);
+    const sourceData = sourceArr[draggedSlot.index], destData = destArr[index];
+    if (draggedSlot.type === type && draggedSlot.index === index) {
+    } else if (destData.item === sourceData.item && !destData.enchant && !sourceData.enchant && destData.count + sourceData.count <= 64) {
+      destData.count += sourceData.count; sourceArr[draggedSlot.index] = { item: null, count: 0, enchant: null };
+    } else {
+      const temp = { ...destData }; destArr[index] = { ...sourceData }; sourceArr[draggedSlot.index] = temp;
+    }
+    draggedSlot = null; dragGhost.style.display = 'none';
+    renderAllGrids();
+    if (isChestOpen) renderChestSlots();
+    updateArmorHUD(); updateAmmoHUD();
+  };
+}
+
+window.addEventListener('mousemove', (e) => { if (draggedSlot) { dragGhost.style.left = e.clientX + 'px'; dragGhost.style.top = e.clientY + 'px'; } });
+window.addEventListener('mouseup', () => { if (draggedSlot) { draggedSlot = null; dragGhost.style.display = 'none'; document.querySelectorAll('.slot').forEach(s => s.classList.remove('drag-over')); } });
+
+function renderHotbar() {
+  const barEl = document.getElementById('hotbar'); barEl.innerHTML = '';
+  hotbar.forEach((slot, i) => {
+    const el = document.createElement('div'); el.className = `slot ${i === selectedSlot ? 'active' : ''}`;
+    el.onclick = () => selectSlot(i); renderSlotElement(el, slot); barEl.appendChild(el);
+  });
+  const cur = hotbar[selectedSlot];
+  const enchStr = cur.enchant ? ` [${cur.enchant.type.toUpperCase()} III]` : '';
+  document.getElementById('held-item-label').textContent = (cur.item || 'fists').toUpperCase() + enchStr;
+  updateAmmoHUD();
+}
+
+function renderAllGrids() {
+  const labels = ['HELM', 'CHEST', 'LEGS', 'BOOTS'];
+  for (let i = 0; i < 4; i++) { const el = document.getElementById(`armor-slot-${i}`); bindDragHandlers(el, 'armor', i); renderSlotElement(el, armorSlots[i], labels[i]); }
+  const invCont = document.getElementById('inv-grid-container'); invCont.innerHTML = '';
+  inventory.forEach((slot, i) => { const el = document.createElement('div'); el.className = 'slot'; bindDragHandlers(el, 'inv', i); renderSlotElement(el, slot); invCont.appendChild(el); });
+  const craftCont = document.getElementById('crafting-grid'); craftCont.innerHTML = '';
+  craftingGrid.forEach((slot, i) => { const el = document.createElement('div'); el.className = 'slot'; bindDragHandlers(el, 'craft', i); renderSlotElement(el, slot); craftCont.appendChild(el); });
+  const modalHotbar = document.getElementById('modal-hotbar-container'); modalHotbar.innerHTML = '';
+  hotbar.forEach((slot, i) => { const el = document.createElement('div'); el.className = `slot ${i === selectedSlot ? 'active' : ''}`; bindDragHandlers(el, 'hotbar', i); renderSlotElement(el, slot); modalHotbar.appendChild(el); });
+  renderHotbar(); evaluateCraftingRecipe(); updateArmorHUD();
+}
+
+function filterCreativeCatalog() {
+  const query = document.getElementById('creative-search-bar').value.toLowerCase().trim();
+  const catalog = document.getElementById('creative-catalog'); catalog.innerHTML = '';
+  ALL_CREATIVE_ITEMS.filter(it => it.toLowerCase().includes(query)).forEach(itemKey => {
+    const el = document.createElement('div'); el.className = 'slot';
+    renderSlotElement(el, { item: itemKey, count: 64 }); el.onclick = () => addItemToInventory(itemKey, 64); catalog.appendChild(el);
+  });
+}
+
+function renderRecipeBook() {
+  const list = document.getElementById('recipe-list'); list.innerHTML = '';
+  RECIPES.forEach(rec => {
+    const card = document.createElement('div'); card.className = 'recipe-card';
+    const header = document.createElement('div'); header.className = 'recipe-header'; header.innerHTML = `<span>${rec.name}</span>`; card.appendChild(header);
+    const miniGrid = document.createElement('div'); miniGrid.className = 'recipe-mini-grid';
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const cell = document.createElement('div'); cell.className = 'mini-cell';
+      if (rec.pattern[r] && rec.pattern[r][c]) {
+        const texObj = TextureFactory.createCanvasTexture(rec.pattern[r][c]);
+        cell.style.backgroundImage = `url(${texObj.canvas.toDataURL()})`; cell.style.backgroundSize = 'cover';
+      }
+      miniGrid.appendChild(cell);
+    }
+    card.appendChild(miniGrid);
+    const btn = document.createElement('button'); btn.className = 'auto-fill-btn'; btn.textContent = 'Auto-Fill';
+    btn.onclick = () => autoFillRecipe(rec); card.appendChild(btn); list.appendChild(card);
+  });
+}
+
+function autoFillRecipe(rec) {
+  for (let i = 0; i < 9; i++) if (craftingGrid[i].item) { addItemToInventory(craftingGrid[i].item, craftingGrid[i].count); craftingGrid[i] = { item: null, count: 0, enchant: null }; }
+  const required = {};
+  for (let r = 0; r < rec.pattern.length; r++) for (let c = 0; c < rec.pattern[r].length; c++) { const it = rec.pattern[r][c]; if (it) required[it] = (required[it] || 0) + 1; }
+  const available = {};
+  inventory.concat(hotbar).forEach(s => { if (s.item) available[s.item] = (available[s.item] || 0) + s.count; });
+  if (!isCreativeMode) for (const [k, count] of Object.entries(required)) if ((available[k] || 0) < count) { alert(`Missing ${count} ${k}!`); renderAllGrids(); return; }
+  for (let r = 0; r < rec.pattern.length; r++) for (let c = 0; c < rec.pattern[r].length; c++) {
+    const it = rec.pattern[r][c];
+    if (it) { if (!isCreativeMode) deductItem(it, 1); craftingGrid[r * 3 + c] = { item: it, count: 1, enchant: null }; }
+  }
+  renderAllGrids();
+}
+
+function deductItem(itemKey, amount) {
+  let needed = amount;
+  for (const s of inventory.concat(hotbar)) {
+    if (s.item === itemKey && needed > 0) { const take = Math.min(s.count, needed); s.count -= take; needed -= take; if (s.count <= 0) { s.item = null; s.enchant = null; } }
+  }
+}
+
+function evaluateCraftingRecipe() {
+  const resultSlot = document.getElementById('craft-result-slot'); activeCraftResult = null;
+  let minR = 3, maxR = -1, minC = 3, maxC = -1;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (craftingGrid[r * 3 + c].item) { minR = Math.min(minR, r); maxR = Math.max(maxR, r); minC = Math.min(minC, c); maxC = Math.max(maxC, c); }
+  if (maxR === -1) { renderSlotElement(resultSlot, null); return; }
+  const h = maxR - minR + 1, w = maxC - minC + 1;
+  for (const rec of RECIPES) {
+    if (rec.pattern.length === h && rec.pattern[0].length === w) {
+      let match = true;
+      for (let r = 0; r < h; r++) { for (let c = 0; c < w; c++) if (rec.pattern[r][c] !== craftingGrid[(minR + r) * 3 + (minC + c)].item) { match = false; break; } if (!match) break; }
+      if (match) { activeCraftResult = { item: rec.output, count: rec.count, enchant: null }; renderSlotElement(resultSlot, activeCraftResult); return; }
+    }
+  }
+  renderSlotElement(resultSlot, null);
+}
+
+function claimCraftedItem() {
+  if (!activeCraftResult) return;
+  addItemToInventory(activeCraftResult.item, activeCraftResult.count);
+  craftingGrid.forEach(slot => { if (slot.item) { slot.count--; if (slot.count <= 0) { slot.item = null; slot.enchant = null; } } });
+  renderAllGrids();
+}
+
+function addItemToInventory(itemKey, count = 1, enchant = null) {
+  let left = count;
+  for (const arr of [hotbar, inventory]) {
+    if (!enchant) {
+      for (const s of arr) if (s.item === itemKey && !s.enchant && s.count < 64) { const add = Math.min(64 - s.count, left); s.count += add; left -= add; if (left <= 0) { renderAllGrids(); return; } }
+    }
+    for (let i = 0; i < arr.length; i++) if (!arr[i].item) { const add = Math.min(64, left); arr[i] = { item: itemKey, count: add, enchant: enchant ? { ...enchant } : null }; left -= add; if (left <= 0) { renderAllGrids(); return; } }
+  }
+  renderAllGrids();
+}
+
+function selectSlot(i) { selectedSlot = i; renderHotbar(); if (isAimingDownSights) exitADS(); }
+
+function toggleInventory() {
+  const modal = document.getElementById('inventory-modal'); isInventoryOpen = !isInventoryOpen;
+  if (isInventoryOpen) {
+    modal.style.display = 'block'; blocker.style.display = 'none'; document.exitPointerLock();
+    document.getElementById('creative-panel').style.display = isCreativeMode ? 'block' : 'none';
+    document.getElementById('inv-title').textContent = isCreativeMode ? 'CREATIVE CATALOG & ITEM SEARCH' : 'ARMOR, 3x3 BENCH & STORAGE';
+    if (isCreativeMode) filterCreativeCatalog();
+    renderAllGrids(); renderRecipeBook();
+  } else { modal.style.display = 'none'; resumeGameplayLock(); }
+}
+
+function toggleCreativeMode() {
+  isCreativeMode = !isCreativeMode;
+  if (!isCreativeMode) isFlying = false;
+  document.getElementById('hud-mode').textContent = isCreativeMode ? 'Creative' : 'Survival';
+  document.getElementById('hud-mode').style.color = isCreativeMode ? '#c084fc' : '#4ade80';
+  updateArmorHUD();
+}
+
+function reloadGun() {
+  const held = hotbar[selectedSlot].item;
+  if (!GUN_STATS[held] || isReloading) return;
+  const gun = GUN_STATS[held];
+  if (gunMagState[held] >= gun.magSize) return;
+  if (countItemInInventory(gun.ammoType) <= 0 && !isCreativeMode) return;
+  isReloading = true; reloadTimer = gun.reloadTime; updateAmmoHUD();
+}
+
+function updateReload(dt) {
+  if (!isReloading) return;
+  reloadTimer -= dt;
+  if (reloadTimer <= 0) {
+    isReloading = false;
+    const held = hotbar[selectedSlot].item;
+    if (GUN_STATS[held]) {
+      const gun = GUN_STATS[held], needed = gun.magSize - gunMagState[held], reserve = countItemInInventory(gun.ammoType);
+      if (isCreativeMode) gunMagState[held] = gun.magSize;
+      else { const load = Math.min(needed, reserve); deductItem(gun.ammoType, load); gunMagState[held] += load; }
+    }
+    renderHotbar(); updateAmmoHUD();
+  }
+}
+
+// --- 7. FURNACE, CHESTS & VILLAGER DRAGON EGG INFINITE EMERALD TRADE ---
+function openFurnaceUI() { isFurnaceOpen = true; document.getElementById('furnace-modal').style.display = 'block'; blocker.style.display = 'none'; document.exitPointerLock(); }
+function closeFurnaceUI() { isFurnaceOpen = false; document.getElementById('furnace-modal').style.display = 'none'; resumeGameplayLock(); }
+
+function smeltItem() {
+  if ((countItemInInventory('sand') > 0 && countItemInInventory('coal') > 0) || isCreativeMode) {
+    if (!isCreativeMode) { deductItem('sand', 1); deductItem('coal', 1); }
+    addItemToInventory('glass', 1); SoundEngine.playMagic();
+  } else alert("Need 1 Sand and 1 Coal!");
+}
+
+function cookFoodItem() {
+  if (countItemInInventory('coal') <= 0 && !isCreativeMode) { alert("Need 1 Coal to cook!"); return; }
+  const rawMap = { raw_beef: 'cooked_beef', raw_mutton: 'cooked_mutton', raw_chicken: 'cooked_chicken' };
+  for (const [rawKey, cookedKey] of Object.entries(rawMap)) {
+    if (countItemInInventory(rawKey) > 0) {
+      if (!isCreativeMode) { deductItem(rawKey, 1); deductItem('coal', 1); }
+      addItemToInventory(cookedKey, 1); SoundEngine.playEat(); return;
+    }
+  }
+  alert("You have no raw meat (Raw Beef, Mutton, or Chicken) to cook!");
+}
+
+const CHEST_LOOT_TABLE = [
+  { item: 'iron_ingot', count: 4 }, { item: 'emerald', count: 3 }, { item: 'ammo_pistol', count: 16 },
+  { item: 'ammo_shotgun', count: 8 }, { item: 'cooked_beef', count: 4 }, { item: 'ender_pearl', count: 2 }, { item: 'coal', count: 8 }
+];
+
+const BASTION_LOOT_TABLE = [
+  { item: 'sword_diamond', count: 1, enchant: { type: 'sharpness', level: 3 } },
+  { item: 'pickaxe_diamond', count: 1, enchant: { type: 'fortune', level: 3 } },
+  { item: 'chest_diamond', count: 1, enchant: { type: 'protection', level: 3 } },
+  { item: 'golden_apple', count: 3 },
+  { item: 'diamond', count: 6 },
+  { item: 'potion_fire_res', count: 2 },
+  { item: 'potion_strength', count: 2 },
+  { item: 'magma_cream', count: 6 },
+  { item: 'ender_pearl', count: 6 }
+];
+
+const chestStorageMap = new Map();
+let activeChestLoot = [];
+function openChestUI(type = 'village', coordKey = null) {
+  activeChestType = type;
+  isChestOpen = true; document.getElementById('chest-modal').style.display = 'block'; blocker.style.display = 'none'; document.exitPointerLock();
+  document.getElementById('chest-title').textContent = (type === 'bastion') ? 'PIGLIN BASTION TREASURY (27 SLOTS)' : (type === 'player') ? 'WOODEN CHEST (27 SLOTS)' : 'VILLAGE CHEST (27 SLOTS)';
+
+  if (coordKey && chestStorageMap.has(coordKey)) {
+    activeChestLoot = chestStorageMap.get(coordKey);
+  } else {
+    if (type === 'player') {
+      activeChestLoot = Array(27).fill(null).map(() => ({ item: null, count: 0, enchant: null }));
+    } else {
+      const pool = (type === 'bastion') ? BASTION_LOOT_TABLE : CHEST_LOOT_TABLE;
+      activeChestLoot = Array(27).fill(null).map((_, idx) => {
+        if (idx < 9 && Math.random() > 0.25) {
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          return { item: pick.item, count: pick.count, enchant: pick.enchant ? { ...pick.enchant } : null };
+        }
+        return { item: null, count: 0, enchant: null };
+      });
+    }
+    if (coordKey) chestStorageMap.set(coordKey, activeChestLoot);
+  }
+  renderChestSlots();
+}
+function resumeGameplayLock() {
+  try {
+    const promise = renderer.domElement.requestPointerLock();
+    if (promise && promise.catch) {
+      promise.catch(() => { blocker.style.display = 'flex'; });
+    }
+  } catch (err) {
+    blocker.style.display = 'flex';
+  }
+  setTimeout(() => {
+    if (!isLocked && !isInventoryOpen && !isFurnaceOpen && !isTradeOpen && !isChestOpen && !isBrewingOpen && !isEnchantOpen && !isReplaying) {
+      blocker.style.display = 'flex';
+    }
+  }, 120);
+}
+function closeChestUI() { isChestOpen = false; document.getElementById('chest-modal').style.display = 'none'; resumeGameplayLock(); }
+function renderChestSlots() {
+  const container = document.getElementById('chest-grid-container'); container.innerHTML = '';
+  activeChestLoot.forEach((slot, idx) => {
+    const el = document.createElement('div'); el.className = 'slot';
+    bindDragHandlers(el, 'chest', idx);
+    renderSlotElement(el, slot);
+    container.appendChild(el);
+  });
+
+  const pInvCont = document.getElementById('chest-player-inv-container'); pInvCont.innerHTML = '';
+  inventory.forEach((slot, idx) => {
+    const el = document.createElement('div'); el.className = 'slot';
+    bindDragHandlers(el, 'inv', idx);
+    renderSlotElement(el, slot);
+    pInvCont.appendChild(el);
+  });
+
+  const pHotbarCont = document.getElementById('chest-player-hotbar-container'); pHotbarCont.innerHTML = '';
+  hotbar.forEach((slot, idx) => {
+    const el = document.createElement('div'); el.className = `slot ${idx === selectedSlot ? 'active' : ''}`;
+    bindDragHandlers(el, 'hotbar', idx);
+    renderSlotElement(el, slot);
+    pHotbarCont.appendChild(el);
+  });
+}
+
+const VILLAGER_TRADES = [
+  { give: { item: 'wood', count: 4 }, get: { item: 'emerald', count: 1 }, desc: "4 Wood ➔ 1 Emerald" },
+  { give: { item: 'emerald', count: 1 }, get: { item: 'ammo_pistol', count: 16 }, desc: "1 Emerald ➔ 16 Pistol Ammo" },
+  { give: { item: 'emerald', count: 2 }, get: { item: 'ammo_shotgun', count: 8 }, desc: "2 Emeralds ➔ 8 Shotgun Shells" },
+  { give: { item: 'emerald', count: 2 }, get: { item: 'ammo_rifle', count: 24 }, desc: "2 Emeralds ➔ 24 Rifle Ammo" },
+  { give: { item: 'emerald', count: 3 }, get: { item: 'ender_pearl', count: 2 }, desc: "3 Emeralds ➔ 2 Ender Pearls" },
+  { give: { item: 'emerald', count: 4 }, get: { item: 'diamond', count: 1 }, desc: "4 Emeralds ➔ 1 Diamond" }
+];
+function openTradeUI() {
+  isTradeOpen = true; document.getElementById('trade-modal').style.display = 'block'; blocker.style.display = 'none'; document.exitPointerLock();
+  const container = document.getElementById('trade-list'); container.innerHTML = '';
+  VILLAGER_TRADES.forEach((t, idx) => {
+    const row = document.createElement('div'); row.className = 'trade-row';
+    row.innerHTML = `<div style="font-weight: bold; color: #facc15;">${t.desc}</div><button class="trade-btn" style="margin-left: auto;" onclick="executeTrade(${idx})">TRADE</button>`;
+    container.appendChild(row);
+  });
+}
+function closeTradeUI() { isTradeOpen = false; document.getElementById('trade-modal').style.display = 'none'; resumeGameplayLock(); }
+function executeTrade(tradeIdx) {
+  const t = VILLAGER_TRADES[tradeIdx];
+  if (countItemInInventory(t.give.item) >= t.give.count || isCreativeMode) {
+    if (!isCreativeMode) deductItem(t.give.item, t.give.count);
+    addItemToInventory(t.get.item, t.get.count); renderAllGrids(); updateAmmoHUD();
+  } else alert(`Not enough ${t.give.item}!`);
+}
+
+// Dragon Egg Infinite Emerald Exchange via Slider (1-64)
+function claimDragonEggEmeralds() {
+  if (countItemInInventory('dragon_egg') >= 1 || isCreativeMode) {
+    const amount = parseInt(document.getElementById('egg-emerald-slider').value, 10) || 1;
+    addItemToInventory('emerald', amount);
+    SoundEngine.playMagic();
+    renderAllGrids();
+  } else {
+    alert("You must possess the Legendary Dragon Egg (obtained by defeating the Ender Dragon) to claim infinite Emeralds!");
+  }
+}
+
+// --- 8. DROPS, PROJECTILES & BULLETS ---
+const droppedItems = [], itemGeom = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+function spawnDrop(wx, wy, wz, itemKey, enchant = null, customVel = null, pickupDelay = 0.25) {
+  if (!itemKey) return;
+  const texObj = TextureFactory.createCanvasTexture(itemKey);
+  const mesh = new THREE.Mesh(itemGeom, new THREE.MeshLambertMaterial({ map: texObj.texture }));
+  mesh.position.set(wx + 0.5, wy + 0.5, wz + 0.5); scene.add(mesh);
+  const vel = customVel || new THREE.Vector3((Math.random()-0.5)*2, 3.5, (Math.random()-0.5)*2);
+  droppedItems.push({ mesh, item: itemKey, enchant: enchant ? { ...enchant } : null, pos: mesh.position, vel, pickupDelay });
+}
+function dropHeldItem(dropStack = false) {
+  const slot = hotbar[selectedSlot];
+  if (!slot || !slot.item || slot.count <= 0) return;
+  const dropCount = dropStack ? slot.count : 1;
+  const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch * 0.4, player.yaw, 0, 'YXZ')).normalize();
+  const eyePos = getEyeOrigin();
+
+  for (let i = 0; i < dropCount; i++) {
+    const spread = new THREE.Vector3((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8);
+    const throwVel = forward.clone().multiplyScalar(6.5).add(new THREE.Vector3(0, 2.8, 0)).add(spread);
+    spawnDrop(eyePos.x - 0.5 + forward.x * 0.6, eyePos.y - 0.6, eyePos.z - 0.5 + forward.z * 0.6, slot.item, slot.enchant, throwVel, 1.35);
+  }
+
+  slot.count -= dropCount;
+  if (slot.count <= 0) {
+    slot.item = null;
+    slot.enchant = null;
+    if (isAimingDownSights) exitADS();
+  }
+  renderAllGrids();
+}
+function updateDrops(dt, playerPos) {
+  for (let i = droppedItems.length - 1; i >= 0; i--) {
+    const it = droppedItems[i];
+    if (it.pickupDelay > 0) it.pickupDelay -= dt;
+    it.vel.y -= 14 * dt;
+    it.pos.addScaledVector(it.vel, dt);
+    if (isSolid(Math.floor(it.pos.x), Math.floor(it.pos.y), Math.floor(it.pos.z))) {
+      it.pos.y = Math.floor(it.pos.y) + 1.12;
+      it.vel.set(0, 0, 0);
+    }
+    it.mesh.rotation.y += 2 * dt;
+    if (it.pickupDelay <= 0 && it.pos.distanceTo(playerPos) < 2.0) {
+      it.pos.lerp(playerPos, 8 * dt);
+      if (it.pos.distanceTo(playerPos) < 0.6) {
+        addItemToInventory(it.item, 1, it.enchant);
+        scene.remove(it.mesh);
+        it.mesh.geometry.dispose();
+        droppedItems.splice(i, 1);
+      }
+    }
+  }
+}
+
+const enderPearls = [], pearlGeom = new THREE.SphereGeometry(0.18, 8, 8), pearlMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+function throwEnderPearl() {
+  SoundEngine.init();
+  const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ')).normalize();
+  const mesh = new THREE.Mesh(pearlGeom, pearlMat); mesh.position.copy(camera.position).addScaledVector(dir, 0.6); scene.add(mesh);
+  enderPearls.push({ mesh, pos: mesh.position, vel: dir.multiplyScalar(24.0), lifetime: 4.0 });
+  if (!isCreativeMode) { hotbar[selectedSlot].count--; if (hotbar[selectedSlot].count <= 0) { hotbar[selectedSlot].item = null; hotbar[selectedSlot].enchant = null; } renderHotbar(); }
+}
+function updateEnderPearls(dt) {
+  for (let i = enderPearls.length - 1; i >= 0; i--) {
+    const p = enderPearls[i]; p.vel.y -= 14.0 * dt; p.pos.addScaledVector(p.vel, dt); p.lifetime -= dt;
+    if (isSolid(Math.floor(p.pos.x), Math.floor(p.pos.y), Math.floor(p.pos.z)) || p.lifetime <= 0) {
+      player.pos.set(p.pos.x, p.pos.y + 1.2, p.pos.z); player.vel.set(0, 0, 0);
+      SoundEngine.playTeleport(); scene.remove(p.mesh); enderPearls.splice(i, 1);
+    }
+  }
+}
+
+const fireballs = [], fireballGeom = new THREE.SphereGeometry(0.2, 8, 8), fireballMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+function shootFireball(origin, dir) {
+  const mesh = new THREE.Mesh(fireballGeom, fireballMat); mesh.position.copy(origin); scene.add(mesh);
+  fireballs.push({ mesh, pos: mesh.position, vel: dir.clone().multiplyScalar(9.0), lifetime: 5.0 });
+}
+function updateFireballs(dt) {
+  for (let i = fireballs.length - 1; i >= 0; i--) {
+    const fb = fireballs[i]; fb.pos.addScaledVector(fb.vel, dt); fb.lifetime -= dt;
+    if (fb.pos.distanceTo(player.pos) < 1.0) { damagePlayer(25, fb.pos, true, 'Blaze Fireball'); scene.remove(fb.mesh); fireballs.splice(i, 1); continue; }
+    if (fb.lifetime <= 0 || isSolid(Math.floor(fb.pos.x), Math.floor(fb.pos.y), Math.floor(fb.pos.z))) { scene.remove(fb.mesh); fireballs.splice(i, 1); }
+  }
+}
+
+const bullets = [], bulletGeom = new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), bulletMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+function fireGun(gunKey) {
+  const gun = GUN_STATS[gunKey]; if (!gun) return;
+  const now = performance.now() / 1000;
+  if (now - lastShotTime < gun.fireRate || isReloading) return;
+  if (gunMagState[gunKey] <= 0 && !isCreativeMode) { reloadGun(); return; }
+  SoundEngine.init(); SoundEngine.playGunshot(gunKey); lastShotTime = now;
+  if (!isCreativeMode) { gunMagState[gunKey]--; updateAmmoHUD(); }
+  player.pitch = Math.min(Math.PI / 2.05, player.pitch + gun.recoil);
+  muzzleFlashLight.position.copy(camera.position); muzzleFlashLight.intensity = 2.5;
+
+  const heldSlot = hotbar[selectedSlot];
+  const powerMult = (heldSlot.enchant && heldSlot.enchant.type === 'power') ? 1.5 : 1.0;
+  const strengthMult = activeEffects.strength ? 1.4 : 1.0;
+
+  for (let p = 0; p < gun.pellets; p++) {
+    const sx = (Math.random() - 0.5) * (isAimingDownSights ? gun.spread * 0.25 : gun.spread);
+    const sy = (Math.random() - 0.5) * (isAimingDownSights ? gun.spread * 0.25 : gun.spread);
+    const dir = new THREE.Vector3(sx, sy, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ')).normalize();
+    const bulletMesh = new THREE.Mesh(bulletGeom, bulletMat);
+    bulletMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    bulletMesh.position.copy(camera.position).addScaledVector(dir, 0.6); scene.add(bulletMesh);
+    bullets.push({ mesh: bulletMesh, pos: bulletMesh.position, vel: dir.clone().multiplyScalar(gunKey === 'sniper' ? 140 : 80), damage: gun.damage * powerMult * strengthMult, lifetime: 3.0 });
+  }
+}
+function updateBullets(dt) {
+  muzzleFlashLight.intensity = Math.max(0, muzzleFlashLight.intensity - 18 * dt);
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i]; b.pos.addScaledVector(b.vel, dt); b.lifetime -= dt;
+    let hitMob = null;
+    for (const mob of mobs) {
+      if (mob.type === 'villager') continue; // Iron Golems are now killable!
+      const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(mob.pos.x, mob.pos.y + mob.height/2, mob.pos.z), new THREE.Vector3(mob.width, mob.height, mob.width));
+      if (box.containsPoint(b.pos)) { hitMob = mob; break; }
+    }
+    if (hitMob) { applyGunDamageToMob(hitMob, b.damage, b.vel); scene.remove(b.mesh); bullets.splice(i, 1); continue; }
+    if (isSolid(Math.floor(b.pos.x), Math.floor(b.pos.y), Math.floor(b.pos.z)) || b.lifetime <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
+  }
+}
+function applyGunDamageToMob(mob, dmg, hitVelocity) {
+  mob.hp -= dmg; mob.hitFlashTimer = 0.18; SoundEngine.playHit();
+  if (mob.type === 'iron_golem') mob.angryAtPlayer = true;
+  if (mob.type === 'dragon') document.getElementById('boss-bar-fill').style.width = `${Math.max(0, (mob.hp / mob.maxHp) * 100)}%`;
+  const knockDir = hitVelocity.clone().normalize();
+  mob.vel.x += knockDir.x * 4; mob.vel.y += 2.5; mob.vel.z += knockDir.z * 4;
+  handleMobDeath(mob);
+}
+function enterADS() { isAimingDownSights = true; document.getElementById('sniper-scope').style.display = 'block'; document.getElementById('crosshair').style.display = 'none'; }
+function exitADS() { isAimingDownSights = false; document.getElementById('sniper-scope').style.display = 'none'; document.getElementById('crosshair').style.display = 'block'; }
+
+// --- 9. TEXTURED MOBS, LIVESTOCK, KILLABLE IRON GOLEMS & STEVE THIRD-PERSON MODEL ---
+const mobs = [];
+let enderDragon = null, healingCrystalsRemaining = 12;
+
+function breakHealingCrystal(x, y, z) {
+  healingCrystalsRemaining = Math.max(0, healingCrystalsRemaining - 1);
+  document.getElementById('crystal-count').textContent = healingCrystalsRemaining;
+  triggerCreeperExplosion(new THREE.Vector3(x, y, z));
+}
+
+function createMobMesh(type) {
+  if (type === 'zombie') {
+    const tex = TextureFactory.createCanvasTexture('mob_zombie').texture;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.35), new THREE.MeshLambertMaterial({ color: 0x0284c7 })); body.position.y = 0.75; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshLambertMaterial({ map: tex })); head.position.y = 1.55; g.add(head);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.75), new THREE.MeshLambertMaterial({ map: tex })); armL.position.set(-0.4, 1.15, -0.35);
+    const armR = armL.clone(); armR.position.set(0.4, 1.15, -0.35); g.add(armL); g.add(armR);
+    return g;
+  }
+  if (type === 'spider') {
+    const tex = TextureFactory.createCanvasTexture('mob_spider').texture;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 1.2), new THREE.MeshLambertMaterial({ map: tex })); body.position.y = 0.35; g.add(body);
+    for (let l = -1; l <= 1; l++) {
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.1), new THREE.MeshLambertMaterial({ color: 0x18181b })); legL.position.set(-0.7, 0.2, l * 0.35);
+      const legR = legL.clone(); legR.position.set(0.7, 0.2, l * 0.35); g.add(legL); g.add(legR);
+    }
+    return g;
+  }
+  if (type === 'creeper') {
+    const tex = TextureFactory.createCanvasTexture('mob_creeper').texture;
+    const g = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.0, 0.35), new THREE.MeshLambertMaterial({ map: tex })); torso.position.y = 0.75; g.add(torso);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshLambertMaterial({ map: tex })); head.position.y = 1.5; g.add(head);
+    const feet = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.3, 0.55), new THREE.MeshLambertMaterial({ map: tex })); feet.position.y = 0.15; g.add(feet);
+    return g;
+  }
+  if (type === 'cow') {
+    const tex = TextureFactory.createCanvasTexture('mob_cow').texture;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 1.35), new THREE.MeshLambertMaterial({ map: tex })); body.position.y = 0.65; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.5), new THREE.MeshLambertMaterial({ map: tex })); head.position.set(0, 0.9, -0.75); g.add(head);
+    return g;
+  }
+  if (type === 'sheep') {
+    const tex = TextureFactory.createCanvasTexture('mob_sheep').texture;
+    const g = new THREE.Group();
+    const woolBody = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.8, 1.25), new THREE.MeshLambertMaterial({ map: tex })); woolBody.position.y = 0.65; g.add(woolBody);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.5), new THREE.MeshLambertMaterial({ color: 0xe7e5e4 })); head.position.set(0, 0.85, -0.7); g.add(head);
+    return g;
+  }
+  if (type === 'chicken') {
+    const tex = TextureFactory.createCanvasTexture('mob_chicken').texture;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.55), new THREE.MeshLambertMaterial({ map: tex })); body.position.y = 0.35; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.28), new THREE.MeshLambertMaterial({ map: tex })); head.position.set(0, 0.65, -0.25);
+    const beak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.18), new THREE.MeshBasicMaterial({ color: 0xf59e0b })); beak.position.set(0, 0, -0.2); head.add(beak);
+    g.add(head);
+    return g;
+  }
+  if (type === 'piglin_brute') {
+    const tex = TextureFactory.createCanvasTexture('mob_piglin').texture;
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.6), new THREE.MeshLambertMaterial({ color: 0x18181b })); b.position.y = 0.65; g.add(b);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), new THREE.MeshLambertMaterial({ map: tex })); h.position.y = 1.6; g.add(h);
+    const axe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); axe.position.set(0.55, 1.0, 0.2); g.add(axe);
+    return g;
+  }
+  if (type === 'villager') {
+    const tex = TextureFactory.createCanvasTexture('mob_villager').texture;
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.6), new THREE.MeshLambertMaterial({ map: tex })); b.position.y = 0.65; g.add(b);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.6), new THREE.MeshLambertMaterial({ color: 0xe2b78f })); h.position.y = 1.5;
+    const n = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.2), new THREE.MeshLambertMaterial({ color: 0xd49b6f })); n.position.set(0, -0.1, -0.35); h.add(n);
+    g.add(h); return g;
+  }
+  if (type === 'iron_golem') {
+    const tex = TextureFactory.createCanvasTexture('mob_golem').texture;
+    const g = new THREE.Group();
+    const c = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 0.8), new THREE.MeshLambertMaterial({ map: tex })); c.position.y = 1.5; g.add(c);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.6), new THREE.MeshLambertMaterial({ map: tex })); w.position.y = 0.65; g.add(w);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.8, 0.7), new THREE.MeshLambertMaterial({ map: tex })); h.position.y = 2.4;
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.15), new THREE.MeshBasicMaterial({ color: 0xdc2626 })); e.position.set(0, 0.05, 0.35); h.add(e); g.add(h);
+    const aL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.8, 0.4), new THREE.MeshLambertMaterial({ map: tex })); aL.position.set(-1.0, 1.2, 0);
+    const aR = aL.clone(); aR.position.set(1.0, 1.2, 0); g.add(aL); g.add(aR);
+    return g;
+  }
+  if (type === 'blaze') {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xfacc15 })));
+    for (let r = 0; r < 4; r++) {
+      const rod = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.12), new THREE.MeshBasicMaterial({ color: 0xea580c }));
+      rod.position.set(Math.cos(r * 1.57) * 0.45, -0.4, Math.sin(r * 1.57) * 0.45); g.add(rod);
+    }
+    return g;
+  }
+  if (type === 'dragon') {
+    const dg = new THREE.Group();
+    dg.add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.8, 4.5), new THREE.MeshLambertMaterial({ color: 0x18181b })));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.8), new THREE.MeshLambertMaterial({ color: 0x18181b })); head.position.set(0, 0.4, -2.8);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xd946ef })); const eyeR = eyeL.clone();
+    eyeL.position.set(-0.6, 0.2, -0.8); eyeR.position.set(0.6, 0.2, -0.8); head.add(eyeL); head.add(eyeR); dg.add(head);
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.2, 2.2), new THREE.MeshLambertMaterial({ color: 0x2e1065 })); wingL.position.set(-3.2, 0.6, 0);
+    const wingR = wingL.clone(); wingR.position.set(3.2, 0.6, 0); dg.add(wingL); dg.add(wingR);
+    return dg;
+  }
+}
+
+// Create 3D Steve Player Avatar Mesh for Third Person View [P]
+function createSteveMesh() {
+  const steve = new THREE.Group();
+  const faceTex = TextureFactory.createCanvasTexture('steve_face').texture;
+  const skinMat = new THREE.MeshLambertMaterial({ color: 0xd69e7a });
+  const shirtMat = new THREE.MeshLambertMaterial({ color: 0x06b6d4 }); // Steve cyan shirt
+  const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a }); // Steve blue jeans
+
+  // Legs
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.7, 0.24), pantsMat); legL.position.set(-0.13, 0.35, 0);
+  const legR = legL.clone(); legR.position.set(0.13, 0.35, 0);
+  steve.add(legL); steve.add(legR);
+
+  // Torso
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.26), shirtMat); torso.position.set(0, 1.05, 0);
+  steve.add(torso);
+
+  // Arms
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.7, 0.22), skinMat); armL.position.set(-0.37, 1.05, 0);
+  const armR = armL.clone(); armR.position.set(0.37, 1.05, 0);
+  steve.add(armL); steve.add(armR);
+
+  // Head with Steve face texture on front (-Z)
+  const headMaterials = [
+    skinMat, skinMat, new THREE.MeshLambertMaterial({ color: 0x451a03 }), skinMat,
+    skinMat, new THREE.MeshLambertMaterial({ map: faceTex })
+  ];
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), headMaterials);
+  head.position.set(0, 1.64, 0);
+  steve.add(head);
+
+  steve.visible = false;
+  scene.add(steve);
+  return steve;
+}
+const steveMesh = createSteveMesh();
+
+function spawnMob(type, x, y, z) {
+  const mesh = createMobMesh(type); scene.add(mesh);
+  const hp = (type === 'dragon') ? 200 : (type === 'iron_golem') ? 45 : (type === 'piglin_brute') ? 24 : (type === 'cow') ? 8 : (type === 'sheep') ? 6 : (type === 'chicken') ? 4 : (type === 'villager') ? 10 : (type === 'blaze') ? 8 : 10;
+  const width = (type === 'dragon') ? 5.0 : (type === 'iron_golem') ? 1.4 : (type === 'spider') ? 1.2 : (type === 'chicken') ? 0.5 : 0.7;
+  const height = (type === 'dragon') ? 2.5 : (type === 'iron_golem') ? 2.7 : (type === 'spider') ? 0.6 : (type === 'chicken') ? 0.8 : 1.8;
+  const mobObj = {
+    type, mesh, pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(),
+    hp, maxHp: hp, width, height, attackCooldown: 0, hitFlashTimer: 0,
+    fuse: 0, shootTimer: 0, angle: 0, angryAtPlayer: false
+  };
+  mobs.push(mobObj); return mobObj;
+}
+
+function spawnEnderDragon() {
+  healingCrystalsRemaining = 12;
+  document.getElementById('boss-bar-container').style.display = 'flex';
+  document.getElementById('crystal-count').textContent = '12';
+  document.getElementById('boss-bar-fill').style.width = '100%';
+  enderDragon = spawnMob('dragon', 0, 24, 0);
+}
+
+function handleMobDeath(mob) {
+  if (mob.hp > 0) return;
+  if (mob.type === 'cow') {
+    spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'raw_beef');
+    spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'leather');
+  }
+  if (mob.type === 'sheep') {
+    spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'raw_mutton');
+    spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'wool');
+  }
+  if (mob.type === 'chicken') {
+    spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'raw_chicken');
+    spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'feather');
+  }
+  if (mob.type === 'iron_golem') {
+    // Early-game iron ingot drops (3-5 ingots)
+    const ironCount = 3 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < ironCount; k++) spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'iron_ingot');
+  }
+  if (mob.type === 'creeper') spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'gunpowder');
+  if (mob.type === 'blaze') spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'blaze_rod');
+  if (mob.type === 'piglin_brute') spawnDrop(mob.pos.x, mob.pos.y, mob.pos.z, 'gold_ingot');
+  if (mob.type === 'dragon') triggerDragonVictory();
+
+  scene.remove(mob.mesh);
+  const idx = mobs.indexOf(mob);
+  if (idx !== -1) mobs.splice(idx, 1);
+}
+
+function attackMob(mob) {
+  if (mob.type === 'villager') return; // Iron Golems ARE now killable!
+  const heldSlot = hotbar[selectedSlot];
+  const held = heldSlot.item;
+  let dmg = SWORD_DAMAGE[held] || 1.5;
+
+  if (heldSlot.enchant && heldSlot.enchant.type === 'sharpness') dmg += 6.0;
+  if (activeEffects.strength) dmg *= 1.4;
+
+  mob.hp -= dmg; mob.hitFlashTimer = 0.2; SoundEngine.playHit();
+  if (mob.type === 'iron_golem') mob.angryAtPlayer = true;
+  if (mob.type === 'dragon') document.getElementById('boss-bar-fill').style.width = `${Math.max(0, (mob.hp / mob.maxHp) * 100)}%`;
+
+  const knock = new THREE.Vector3().subVectors(mob.pos, player.pos).normalize();
+  mob.vel.x += knock.x * 6; mob.vel.y += 3.5; mob.vel.z += knock.z * 6;
+  handleMobDeath(mob);
+}
+
+// --- FIXED STATIC END ISLAND REPLAY CAMERA & DRAGON EGG REWARD ---
+let isRecordingEndFight = false, isReplaying = false, endFightRecording = [], replayIndex = 0;
+function startEndFightRecording() { endFightRecording.length = 0; isRecordingEndFight = true; }
+function triggerDragonVictory() {
+  isRecordingEndFight = false; document.getElementById('boss-bar-container').style.display = 'none';
+  isReplaying = true; replayIndex = 0; document.exitPointerLock(); document.getElementById('replay-hud').style.display = 'flex';
+}
+function skipReplay() {
+  isReplaying = false; document.getElementById('replay-hud').style.display = 'none';
+  currentDimension = 'Overworld'; document.getElementById('hud-dim').textContent = 'Overworld'; document.getElementById('hud-dim').style.color = '#38bdf8';
+  for (const chunk of chunks.values()) if (chunk.group) scene.remove(chunk.group);
+  chunks.clear(); mobs.forEach(m => scene.remove(m.mesh)); mobs.length = 0;
+
+  // Reward Legendary Dragon Egg (tradeable at Villagers for infinite emeralds via slider!)
+  addItemToInventory('dragon_egg', 1);
+  player.pos.set(respawnPoint.x, respawnPoint.y, respawnPoint.z);
+  updateWorldChunks(respawnPoint.x, respawnPoint.z);
+  alert("VICTORY! You received the Legendary Dragon Egg! Right-click any Villager to trade it for infinite Emeralds (1–64 slider).");
+}
+
+function updateMobs(dt) {
+  // Common passive livestock spawning around player on surface
+  if (currentDimension === 'Overworld' && mobs.filter(m => ['cow','sheep','chicken'].includes(m.type)).length < 14 && Math.random() < 0.03) {
+    const angle = Math.random() * Math.PI * 2, dist = 10 + Math.random() * 14;
+    const mx = Math.floor(player.pos.x + Math.cos(angle) * dist);
+    const mz = Math.floor(player.pos.z + Math.sin(angle) * dist);
+    const topY = findHighestSurfaceBlock(mx, mz);
+    if (topY >= SEA_LEVEL + 1) {
+      const animals = ['cow', 'sheep', 'chicken'];
+      spawnMob(animals[Math.floor(Math.random() * animals.length)], mx + 0.5, topY + 1.5, mz + 0.5);
+    }
+  }
+
+  // Night hostile mob spawning
+  if (currentDimension === 'Overworld' && isNight && mobs.filter(m => ['zombie','spider','creeper'].includes(m.type)).length < 6 && Math.random() < 0.014) {
+    const angle = Math.random() * Math.PI * 2, dist = 14 + Math.random() * 10;
+    const types = ['zombie', 'spider', 'creeper'];
+    spawnMob(types[Math.floor(Math.random() * types.length)], player.pos.x + Math.cos(angle) * dist, player.pos.y + 2, player.pos.z + Math.sin(angle) * dist);
+  }
+
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    const mob = mobs[i];
+    if (mob.type === 'dragon') {
+      mob.angle += 0.8 * dt; mob.pos.x = Math.cos(mob.angle) * 25; mob.pos.z = Math.sin(mob.angle) * 25; mob.pos.y = 22 + Math.sin(mob.angle * 2.0) * 4;
+      mob.mesh.rotation.y = -mob.angle;
+      if (healingCrystalsRemaining > 0 && mob.hp < mob.maxHp) {
+        mob.hp = Math.min(mob.maxHp, mob.hp + 2.0 * dt);
+        document.getElementById('boss-bar-fill').style.width = `${(mob.hp / mob.maxHp) * 100}%`;
+      }
+      if (mob.pos.distanceTo(player.pos) < 4.0) damagePlayer(35, mob.pos, false, 'Ender Dragon');
+    } else if (mob.type === 'blaze') {
+      mob.pos.y += Math.sin(performance.now() * 0.003) * 0.015; mob.mesh.rotation.y += 2.0 * dt;
+      mob.shootTimer += dt;
+      if (mob.pos.distanceTo(player.pos) < 22 && mob.shootTimer >= 2.5) {
+        mob.shootTimer = 0; shootFireball(mob.pos.clone().add(new THREE.Vector3(0, 0.4, 0)), new THREE.Vector3().subVectors(player.pos, mob.pos).normalize());
+      }
+    } else if (mob.type === 'iron_golem') {
+      mob.vel.y -= 22 * dt; mob.pos.y += mob.vel.y * dt;
+      const bx = Math.floor(mob.pos.x), by = Math.floor(mob.pos.y), bz = Math.floor(mob.pos.z);
+      if (isSolid(bx, by, bz)) { mob.pos.y = by + 1; mob.vel.y = 0; }
+      mob.pos.x += mob.vel.x * dt; mob.pos.z += mob.vel.z * dt; mob.vel.x *= 0.82; mob.vel.z *= 0.82;
+
+      // Retaliate against player if provoked, otherwise hunt hostile monsters
+      if (mob.angryAtPlayer && mob.pos.distanceTo(player.pos) < 25) {
+        const dir = new THREE.Vector2(player.pos.x - mob.pos.x, player.pos.z - mob.pos.z).normalize();
+        mob.pos.x += dir.x * 4.2 * dt; mob.pos.z += dir.y * 4.2 * dt; mob.mesh.rotation.y = Math.atan2(dir.x, dir.y);
+        if (mob.pos.distanceTo(player.pos) < 2.2) {
+          mob.attackCooldown = (mob.attackCooldown || 0) - dt;
+          if (mob.attackCooldown <= 0) {
+            mob.attackCooldown = 1.0;
+            // Iron Golems deal 10-20 damage when provoked!
+            const golemDmg = 10 + Math.floor(Math.random() * 11);
+            damagePlayer(golemDmg, mob.pos, false, 'Iron Golem');
+            SoundEngine.playGolemSlam();
+            player.vel.y = 11.0;
+          }
+        }
+      } else {
+        let nearestHostile = null, minDist = 22;
+        for (const target of mobs) {
+          if (['zombie','creeper','spider','blaze','piglin_brute'].includes(target.type)) {
+            const d = mob.pos.distanceTo(target.pos);
+            if (d < minDist) { minDist = d; nearestHostile = target; }
+          }
+        }
+        if (nearestHostile) {
+          const dir = new THREE.Vector2(nearestHostile.pos.x - mob.pos.x, nearestHostile.pos.z - mob.pos.z).normalize();
+          mob.pos.x += dir.x * 4.2 * dt; mob.pos.z += dir.y * 4.2 * dt; mob.mesh.rotation.y = Math.atan2(dir.x, dir.y);
+          if (minDist < 2.2) {
+            mob.attackCooldown = (mob.attackCooldown || 0) - dt;
+            if (mob.attackCooldown <= 0) {
+              mob.attackCooldown = 0.9; nearestHostile.hp -= 25; nearestHostile.hitFlashTimer = 0.2; SoundEngine.playGolemSlam();
+              nearestHostile.vel.y = 14.0; nearestHostile.vel.x = dir.x * 6.0; nearestHostile.vel.z = dir.y * 6.0;
+              handleMobDeath(nearestHostile);
+            }
+          }
+        } else if (Math.random() < 0.015) { mob.vel.x += (Math.random()-0.5)*2; mob.vel.z += (Math.random()-0.5)*2; }
+      }
+    } else {
+      mob.vel.y -= 22 * dt; mob.pos.y += mob.vel.y * dt;
+      const bx = Math.floor(mob.pos.x), by = Math.floor(mob.pos.y), bz = Math.floor(mob.pos.z);
+      if (isSolid(bx, by, bz)) { mob.pos.y = by + 1; mob.vel.y = 0; }
+      mob.pos.x += mob.vel.x * dt; mob.pos.z += mob.vel.z * dt; mob.vel.x *= 0.85; mob.vel.z *= 0.85;
+
+      const dist = mob.pos.distanceTo(player.pos);
+      const isPassive = ['cow','sheep','chicken','villager'].includes(mob.type);
+      const speed = (mob.type === 'spider') ? 4.5 : (mob.type === 'piglin_brute') ? 3.8 : isPassive ? 1.6 : 3.0;
+
+      if (isPassive) {
+        if (Math.random() < 0.025) {
+          mob.vel.x += (Math.random()-0.5)*3.5;
+          mob.vel.z += (Math.random()-0.5)*3.5;
+          mob.mesh.rotation.y = Math.atan2(mob.vel.x, mob.vel.z);
+        }
+      } else if (dist > 1.2 && dist < 30) {
+        const dir = new THREE.Vector2(player.pos.x - mob.pos.x, player.pos.z - mob.pos.z).normalize();
+        mob.pos.x += dir.x * speed * dt; mob.pos.z += dir.y * speed * dt;
+        mob.mesh.rotation.y = Math.atan2(-dir.x, -dir.y);
+        const aheadX = Math.floor(mob.pos.x + dir.x * 0.6), aheadZ = Math.floor(mob.pos.z + dir.y * 0.6), feetY = Math.floor(mob.pos.y);
+        if (isSolid(aheadX, feetY, aheadZ) && !isSolid(aheadX, feetY + 1, aheadZ) && mob.vel.y === 0) mob.vel.y = (mob.type === 'spider') ? 8.5 : 7.0;
+      }
+
+      if (mob.type === 'creeper') {
+        if (dist < 2.5) {
+          mob.fuse += dt;
+          if (mob.fuse >= 1.5) { triggerCreeperExplosion(mob.pos); scene.remove(mob.mesh); mobs.splice(i, 1); continue; }
+        } else { mob.fuse = Math.max(0, mob.fuse - dt); }
+      } else if (!isPassive) {
+        mob.attackCooldown = Math.max(0, mob.attackCooldown - dt);
+        if (dist < 1.6 && mob.attackCooldown <= 0) {
+          const hitDmg = (mob.type === 'piglin_brute') ? 30 : (mob.type === 'spider') ? 15 : 20;
+          damagePlayer(hitDmg, mob.pos, false, mob.type.replace('_', ' ').toUpperCase()); mob.attackCooldown = 1.0;
+        }
+      }
+    }
+    mob.mesh.position.set(mob.pos.x, mob.pos.y, mob.pos.z);
+  }
+  document.getElementById('hud-mobs').textContent = `Threats: ${mobs.filter(m => !['cow','sheep','chicken','villager','iron_golem'].includes(m.type)).length} nearby`;
+}
+
+function triggerCreeperExplosion(pos) {
+  SoundEngine.playExplosion();
+  const ex = Math.floor(pos.x), ey = Math.floor(pos.y), ez = Math.floor(pos.z);
+  for (let x = ex - 2; x <= ex + 2; x++) for (let y = ey - 2; y <= ey + 2; y++) for (let z = ez - 2; z <= ez + 2; z++) {
+    if (Math.hypot(x - ex, y - ey, z - ez) <= 2.2) {
+      const b = getBlock(x, y, z);
+      if (b !== BLOCK.AIR && b !== BLOCK.OBSIDIAN && b !== BLOCK.BEDROCK && b !== BLOCK.END_PORTAL_FRAME) setBlock(x, y, z, BLOCK.AIR);
+    }
+  }
+  const pDist = player.pos.distanceTo(pos);
+  if (pDist < 4.5) damagePlayer(Math.floor((1 - pDist / 4.5) * 65), pos, false, 'Explosion');
+}
+
+let dmgBannerTimer = 0;
+function showDamageSource(sourceLabel, amount) {
+  const el = document.getElementById('hud-dmg-source');
+  if (!el) return;
+  el.textContent = `Last Damage: ${sourceLabel} (-${amount.toFixed(1)} HP)`;
+  el.style.display = 'block';
+  dmgBannerTimer = 3.0;
+}
+
+let lastHurtSoundTime = 0;
+function damagePlayer(rawAmount, knockSource, isFireDamage = false, sourceLabel = 'Unknown') {
+  if (isCreativeMode) return;
+  if (isFireDamage && activeEffects.fire_res) return;
+
+  const mitigatedAmount = rawAmount * (1.0 - calculatePlayerDefense());
+  player.health = Math.max(0, player.health - mitigatedAmount); player.timeSinceDamaged = 0;
+  showDamageSource(sourceLabel, mitigatedAmount);
+
+  const nowSec = performance.now() / 1000;
+  if (nowSec - lastHurtSoundTime >= 0.32) {
+    lastHurtSoundTime = nowSec;
+    SoundEngine.playPlayerHurt(isFireDamage);
+    const hf = document.getElementById('hurt-flash');
+    if (hf) {
+      hf.style.opacity = '1';
+      setTimeout(() => { hf.style.opacity = '0'; }, 140);
+    }
+  }
+  document.getElementById('health-bar-fill').style.width = player.health + '%';
+  document.getElementById('hp-val').textContent = `${Math.ceil(player.health)}/100`;
+  if (knockSource) {
+    const dir = new THREE.Vector3().subVectors(player.pos, knockSource).normalize();
+    player.vel.x += dir.x * 8; player.vel.y += 4.5; player.vel.z += dir.z * 8;
+  }
+  if (player.health <= 0) {
+    alert("You died! Respawning at your bed / spawn point...");
+    player.health = 100;
+    player.hunger = 10.0;
+    player.saturation = 50.0;
+    updateHungerHUD();
+    if (currentDimension !== 'Overworld') {
+      currentDimension = 'Overworld';
+      document.getElementById('hud-dim').textContent = 'Overworld';
+      document.getElementById('hud-dim').style.color = '#38bdf8';
+      for (const chunk of chunks.values()) if (chunk.group) scene.remove(chunk.group);
+      chunks.clear(); mobs.forEach(m => scene.remove(m.mesh)); mobs.length = 0;
+      document.getElementById('boss-bar-container').style.display = 'none';
+    }
+    player.pos.set(respawnPoint.x, respawnPoint.y, respawnPoint.z);
+    player.vel.set(0, 0, 0);
+    updateWorldChunks(respawnPoint.x, respawnPoint.z);
+    document.getElementById('health-bar-fill').style.width = '100%';
+    document.getElementById('hp-val').textContent = '100/100';
+  }
+}
+
+// --- 10. PLAYER PHYSICS, HUNGER DRAIN, SWIMMING & CREATIVE FLIGHT ---
+const player = {
+  pos: new THREE.Vector3(0.5, spawnY, 0.5), vel: new THREE.Vector3(),
+  yaw: 0, pitch: 0, onGround: false, isInWater: false, headInWater: false, headInLava: false,
+  coyoteTimer: 0, jumpBufferTimer: 0, health: 100, hunger: 10.0, saturation: 50.0,
+  timeSinceDamaged: 10, width: 0.5, standingHeight: 1.75, crouchHeight: 1.25,
+  isCrouching: false, isSprinting: false
+};
+function getPlayerHeight() { return player.isCrouching ? player.crouchHeight : player.standingHeight; }
+
+function checkVoxelCollision(pos) {
+  if (isCreativeMode) return false;
+  const h = getPlayerHeight(), halfW = (player.width / 2) - 0.005;
+  for (let x = Math.floor(pos.x - halfW); x <= Math.floor(pos.x + halfW); x++) {
+    for (let y = Math.floor(pos.y - h + 0.01); y <= Math.floor(pos.y - 0.01); y++) {
+      for (let z = Math.floor(pos.z - halfW); z <= Math.floor(pos.z + halfW); z++) {
+        if (isSolid(x, y, z)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function resolvePlayerMovement(dt) {
+  const h = getPlayerHeight(), halfW = player.width / 2, SKIN = 0.001;
+  const headBlock = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - 0.25), Math.floor(player.pos.z));
+  const feetBlock = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - h + 0.2), Math.floor(player.pos.z));
+  player.headInWater = (headBlock === BLOCK.WATER);
+  player.headInLava = (headBlock === BLOCK.LAVA);
+  player.isInWater = (headBlock === BLOCK.WATER || feetBlock === BLOCK.WATER);
+
+  // CREATIVE FLIGHT: Space up, Z down
+  if (isCreativeMode && isFlying) {
+    const flySpeed = player.isSprinting ? 16.0 : 10.0;
+    player.pos.x += player.vel.x * 1.5 * dt;
+    player.pos.z += player.vel.z * 1.5 * dt;
+    if (keys['Space']) player.pos.y += flySpeed * dt;
+    if (keys['KeyZ']) player.pos.y -= flySpeed * dt;
+    player.vel.set(0, 0, 0);
+    return;
+  }
+
+  if (player.isInWater) {
+    player.vel.y *= 0.85; player.vel.y -= 4.0 * dt;
+    if (keys['Space']) player.vel.y = 5.2;
+    if (keys['KeyC']) player.vel.y = -4.5;
+  } else if (player.jumpBufferTimer > 0 && (player.onGround || player.coyoteTimer > 0) && !player.isCrouching) {
+    player.vel.y = 8.5; player.onGround = false; player.coyoteTimer = 0; player.jumpBufferTimer = 0;
+    // Jumping costs 0.5 saturation per jump
+    spendSaturation(0.5);
+  }
+
+  let remainingTime = dt;
+  while (remainingTime > 0) {
+    const subDt = Math.min(remainingTime, 0.016); remainingTime -= subDt;
+    player.pos.y += player.vel.y * subDt;
+    if (checkVoxelCollision(player.pos)) {
+      if (player.vel.y < 0) { player.pos.y = Math.floor(player.pos.y - h + 0.01) + 1 + h + SKIN; player.onGround = true; player.coyoteTimer = 0.15; }
+      else if (player.vel.y > 0) player.pos.y = Math.floor(player.pos.y) - SKIN;
+      player.vel.y = 0;
+    } else { player.onGround = false; player.coyoteTimer = Math.max(0, player.coyoteTimer - subDt); }
+
+    player.pos.x += player.vel.x * subDt;
+    if (checkVoxelCollision(player.pos)) {
+      if (player.vel.x > 0) player.pos.x = Math.floor(player.pos.x + halfW) - halfW - SKIN;
+      else if (player.vel.x < 0) player.pos.x = Math.floor(player.pos.x - halfW) + 1 + halfW + SKIN;
+      player.vel.x = 0;
+    }
+    player.pos.z += player.vel.z * subDt;
+    if (checkVoxelCollision(player.pos)) {
+      if (player.vel.z > 0) player.pos.z = Math.floor(player.pos.z + halfW) - halfW - SKIN;
+      else if (player.vel.z < 0) player.pos.z = Math.floor(player.pos.z - halfW) + 1 + halfW + SKIN;
+      player.vel.z = 0;
+    }
+  }
+
+  if (player.pos.y < Y_MIN - 2.0) damagePlayer(25 * dt, null, false, 'Void');
+  const currentFeetBlock = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - h + 0.5), Math.floor(player.pos.z));
+  const standingBlock = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - h - 0.1), Math.floor(player.pos.z));
+  if (currentFeetBlock === BLOCK.LAVA || headBlock === BLOCK.LAVA || standingBlock === BLOCK.MAGMA_BLOCK) damagePlayer(25 * dt, null, true, standingBlock === BLOCK.MAGMA_BLOCK ? 'Magma Block' : 'Lava');
+  if (currentFeetBlock === BLOCK.PORTAL) teleportDimension(currentDimension === 'Overworld' ? 'Nether' : 'Overworld');
+}
+
+let teleportCooldown = false;
+function teleportDimension(targetDim) {
+  if (teleportCooldown) return;
+  teleportCooldown = true;
+  const overlay = document.getElementById('sleep-overlay'); overlay.style.opacity = '1';
+  setTimeout(() => {
+    currentDimension = targetDim;
+    document.getElementById('hud-dim').textContent = currentDimension;
+    document.getElementById('hud-dim').style.color = (currentDimension === 'The End') ? '#c084fc' : (currentDimension === 'Nether') ? '#ef4444' : '#38bdf8';
+    for (const chunk of chunks.values()) if (chunk.group) scene.remove(chunk.group);
+    chunks.clear(); mobs.forEach(m => scene.remove(m.mesh)); mobs.length = 0;
+    updateWorldChunks(0, 0);
+    if (currentDimension === 'The End') {
+      spawnEnderDragon(); startEndFightRecording();
+      player.pos.set(0.5, 22, 0.5);
+    } else if (currentDimension === 'Nether') {
+      let netherY = Y_MIN + 20;
+      for (let y = Y_MAX - 6; y > Y_MIN + 1; y--) {
+        if (!isSolid(0, y, 0) && !isSolid(0, y + 1, 0) && getBlock(0, y - 1, 0) !== BLOCK.AIR) { netherY = y + 2.0; break; }
+      }
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          if (getBlock(dx, Math.floor(netherY - 2), dz) === BLOCK.LAVA || getBlock(dx, Math.floor(netherY - 2), dz) === BLOCK.AIR) setBlock(dx, Math.floor(netherY - 2), dz, BLOCK.NETHERRACK);
+          for (let dy = -1; dy <= 3; dy++) {
+            const b = getBlock(dx, Math.floor(netherY + dy), dz);
+            if (b !== BLOCK.AIR && b !== BLOCK.PORTAL) setBlock(dx, Math.floor(netherY + dy), dz, BLOCK.AIR);
+          }
+        }
+      }
+      for (let py = 0; py <= 4; py++) { setBlock(3, Math.floor(netherY - 2 + py), 0, BLOCK.OBSIDIAN); setBlock(3, Math.floor(netherY - 2 + py), 3, BLOCK.OBSIDIAN); }
+      for (let pz = 0; pz <= 3; pz++) { setBlock(3, Math.floor(netherY - 2), pz, BLOCK.OBSIDIAN); setBlock(3, Math.floor(netherY + 2), pz, BLOCK.OBSIDIAN); }
+      for (let py = 1; py <= 3; py++) { setBlock(3, Math.floor(netherY - 2 + py), 1, BLOCK.PORTAL); setBlock(3, Math.floor(netherY - 2 + py), 2, BLOCK.PORTAL); }
+      player.pos.set(0.5, netherY + 0.5, 0.5); player.vel.set(0, 0, 0);
+    } else {
+      const safeY = findHighestSurfaceBlock(0, 0) + 3.0;
+      player.pos.set(0.5, safeY, 0.5);
+    }
+    overlay.style.opacity = '0'; setTimeout(() => { teleportCooldown = false; }, 2500);
+  }, 1000);
+}
+
+// --- 11. CONTROLS, THIRD PERSON [P], RAYCASTING & MINING ---
+let isMouseDown = false;
+const blocker = document.getElementById('blocker');
+blocker.addEventListener('click', () => {
+  SoundEngine.init();
+  if (!isInventoryOpen && !isFurnaceOpen && !isTradeOpen && !isChestOpen && !isBrewingOpen && !isEnchantOpen && !isReplaying) renderer.domElement.requestPointerLock();
+});
+renderer.domElement.addEventListener('click', () => {
+  if (!isLocked && !isInventoryOpen && !isFurnaceOpen && !isTradeOpen && !isChestOpen && !isBrewingOpen && !isEnchantOpen && !isReplaying) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+document.addEventListener('pointerlockchange', () => {
+  isLocked = (document.pointerLockElement === renderer.domElement);
+  if (!isInventoryOpen && !isFurnaceOpen && !isTradeOpen && !isChestOpen && !isBrewingOpen && !isReplaying) blocker.style.display = isLocked ? 'none' : 'flex';
+});
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  SoundEngine.init();
+  keys[e.code] = true;
+  if ((e.shiftKey || keys['ShiftLeft'] || keys['ShiftRight']) && e.code === 'KeyC') {
+    e.preventDefault(); toggleCreativeMode(); return;
+  }
+  // [P] Toggle Third-Person Steve View
+  if (e.code === 'KeyP') {
+    isThirdPerson = !isThirdPerson;
+    steveMesh.visible = isThirdPerson;
+    document.getElementById('hud-view').textContent = isThirdPerson ? '3rd Person (Steve)' : '1st Person';
+    return;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    const now = performance.now();
+    if (isCreativeMode && (now - lastSpacePressTime < 280)) {
+      isFlying = !isFlying;
+      player.vel.y = 0; lastSpacePressTime = 0; return;
+    }
+    lastSpacePressTime = now;
+    player.jumpBufferTimer = 0.18;
+  }
+  if (e.code === 'KeyR') reloadGun();
+  if (e.code === 'KeyQ') {
+    if (!isInventoryOpen && !isChestOpen && !isFurnaceOpen && !isTradeOpen && !isBrewingOpen && !isEnchantOpen && !isReplaying) {
+      dropHeldItem(!!e.shiftKey);
+    }
+  }
+  if (e.code === 'KeyE') {
+    if (isChestOpen) { closeChestUI(); return; }
+    if (isFurnaceOpen) { closeFurnaceUI(); return; }
+    if (isTradeOpen) { closeTradeUI(); return; }
+    if (isBrewingOpen) { closeBrewingUI(); return; }
+    if (isEnchantOpen) { closeEnchantUI(); return; }
+    toggleInventory();
+  }
+  if (e.code === 'KeyT') {
+    if (isInventoryOpen || isChestOpen || isFurnaceOpen || isTradeOpen || isBrewingOpen || isEnchantOpen) return;
+    doDaylightCycle = !doDaylightCycle;
+    const dlEl = document.getElementById('hud-daylight');
+    if (dlEl) {
+      dlEl.textContent = doDaylightCycle ? 'Cycle ON' : 'Cycle OFF';
+      dlEl.style.color = doDaylightCycle ? '#4ade80' : '#f87171';
+    }
+  }
+  if (e.code === 'Escape') {
+    if (isInventoryOpen) toggleInventory();
+    if (isFurnaceOpen) closeFurnaceUI();
+    if (isTradeOpen) closeTradeUI();
+    if (isChestOpen) closeChestUI();
+    if (isBrewingOpen) closeBrewingUI();
+    if (isEnchantOpen) closeEnchantUI();
+  }
+  if (['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9'].includes(e.code)) {
+    selectSlot(parseInt(e.code.replace('Digit','')) - 1);
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+window.addEventListener('mousemove', e => {
+  if (!isLocked || isInventoryOpen || isFurnaceOpen || isTradeOpen || isChestOpen || isBrewingOpen || isReplaying) return;
+  const sens = isAimingDownSights ? 0.0009 : 0.0022;
+  player.yaw -= e.movementX * sens;
+  player.pitch = Math.max(-Math.PI / 2.05, Math.min(Math.PI / 2.05, player.pitch - e.movementY * sens));
+});
+
+function getEyeOrigin() {
+  return new THREE.Vector3(player.pos.x, player.pos.y - (player.isCrouching ? 0.35 : 0.0), player.pos.z);
+}
+
+function raycastVoxel(origin, dir, maxDist = 6) {
+  let px = origin.x, py = origin.y, pz = origin.z;
+  let vx = Math.floor(px), vy = Math.floor(py), vz = Math.floor(pz);
+  const stepX = Math.sign(dir.x), stepY = Math.sign(dir.y), stepZ = Math.sign(dir.z);
+  const tDeltaX = Math.abs(1 / (dir.x || 1e-9)), tDeltaY = Math.abs(1 / (dir.y || 1e-9)), tDeltaZ = Math.abs(1 / (dir.z || 1e-9));
+  let tMaxX = (stepX > 0 ? (vx + 1 - px) : (px - vx)) * tDeltaX;
+  let tMaxY = (stepY > 0 ? (vy + 1 - py) : (py - vy)) * tDeltaY;
+  let tMaxZ = (stepZ > 0 ? (vz + 1 - pz) : (pz - vz)) * tDeltaZ;
+  let dist = 0, normal = [0, 0, 0];
+  while (dist < maxDist) {
+    const id = getBlock(vx, vy, vz);
+    if (id !== BLOCK.AIR) return { hit: true, pos: [vx, vy, vz], normal, blockId: id };
+    if (tMaxX < tMaxY) {
+      if (tMaxX < tMaxZ) { dist = tMaxX; tMaxX += tDeltaX; vx += stepX; normal = [-stepX, 0, 0]; }
+      else { dist = tMaxZ; tMaxZ += tDeltaZ; vz += stepZ; normal = [0, 0, -stepZ]; }
+    } else {
+      if (tMaxY < tMaxZ) { dist = tMaxY; tMaxY += tDeltaY; vy += stepY; normal = [0, -stepY, 0]; }
+      else { dist = tMaxZ; tMaxZ += tDeltaZ; vz += stepZ; normal = [0, 0, -stepZ]; }
+    }
+  }
+  return { hit: false };
+}
+
+let isMining = false, miningTarget = null, miningProgress = 0;
+const progContainer = document.getElementById('mining-progress-container');
+const progFill = document.getElementById('mining-progress-fill');
+
+window.addEventListener('mousedown', e => {
+  if (!isLocked || isInventoryOpen || isFurnaceOpen || isTradeOpen || isChestOpen || isBrewingOpen || isEnchantOpen || isReplaying) return;
+  const heldItem = hotbar[selectedSlot].item;
+  const eyePos = getEyeOrigin();
+
+  if (e.button === 0) {
+    isMouseDown = true;
+    if (GUN_STATS[heldItem]) {
+      fireGun(heldItem);
+    } else {
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+      const ray = new THREE.Ray(eyePos, forward);
+      let hitMob = null;
+      for (const mob of mobs) {
+        if (mob.type === 'villager') continue;
+        const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(mob.pos.x, mob.pos.y + mob.height/2, mob.pos.z), new THREE.Vector3(mob.width, mob.height, mob.width));
+        const hitPt = new THREE.Vector3();
+        if (ray.intersectBox(box, hitPt) && eyePos.distanceTo(hitPt) < (mob.type === 'dragon' ? 12.0 : 4.0)) { hitMob = mob; break; }
+      }
+      if (hitMob) attackMob(hitMob);
+      else isMining = true;
+    }
+  }
+
+  if (e.button === 2) {
+    if (heldItem && FOOD_STATS[heldItem]) { eatFood(heldItem); return; }
+    if (heldItem && POTION_DEFS[heldItem]) { drinkPotion(heldItem); return; }
+    if (heldItem === 'ender_pearl') { throwEnderPearl(); return; }
+
+    const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+    const ray = new THREE.Ray(eyePos, forward);
+    let hitVillager = false;
+    for (const mob of mobs) {
+      if (mob.type === 'villager') {
+        const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(mob.pos.x, mob.pos.y + mob.height/2, mob.pos.z), new THREE.Vector3(mob.width, mob.height, mob.width));
+        if (ray.intersectBox(box, new THREE.Vector3()) && eyePos.distanceTo(mob.pos) < 4.0) { hitVillager = true; break; }
+      }
+    }
+    if (hitVillager) openTradeUI();
+    else if (heldItem === 'sniper') enterADS();
+    else handleRightClick();
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (e.button === 0) { isMouseDown = false; isMining = false; miningTarget = null; miningProgress = 0; progContainer.style.display = 'none'; }
+  if (e.button === 2 && isAimingDownSights) exitADS();
+});
+
+function handleRightClick() {
+  const eyePos = getEyeOrigin();
+  const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+  const hit = raycastVoxel(eyePos, forward);
+  if (!hit.hit) return;
+  const targetBlock = getBlock(hit.pos[0], hit.pos[1], hit.pos[2]);
+  const slot = hotbar[selectedSlot];
+
+  const cKey = `${currentDimension}:${hit.pos[0]},${hit.pos[1]},${hit.pos[2]}`;
+  if (targetBlock === BLOCK.CHEST) { openChestUI('village', cKey); return; }
+  if (targetBlock === BLOCK.BASTION_CHEST) { openChestUI('bastion', cKey); return; }
+  if (targetBlock === BLOCK.BREWING_STAND) { openBrewingUI(); return; }
+  if (targetBlock === BLOCK.ENCHANTING_TABLE) { openEnchantUI(); return; }
+  if (targetBlock === BLOCK.FURNACE) { openFurnaceUI(); return; }
+  if (targetBlock === BLOCK.CRAFTING_TABLE) { toggleInventory(); return; }
+  if (targetBlock === BLOCK.BED) {
+    // Sleeping in a bed ALWAYS sets your respawn point there!
+    respawnPoint = { x: hit.pos[0] + 0.5, y: hit.pos[1] + 2.2, z: hit.pos[2] + 0.5 };
+    document.getElementById('hud-spawn').textContent = `${Math.floor(respawnPoint.x)}, ${Math.floor(respawnPoint.z)}`;
+    if (isNight) {
+      triggerSleep();
+    } else {
+      alert(`Respawn point set to (${Math.floor(respawnPoint.x)}, ${Math.floor(respawnPoint.y)}, ${Math.floor(respawnPoint.z)})! You can sleep through the night when dark.`);
+    }
+    return;
+  }
+
+  if (slot.item === 'eye_of_ender' && targetBlock === BLOCK.END_PORTAL_FRAME) {
+    teleportDimension('The End');
+    if (!isCreativeMode) { slot.count--; if (slot.count <= 0) slot.item = null; renderHotbar(); }
+    return;
+  }
+  if (slot.item === 'flint_and_steel' || slot.item === 'lava_bucket') {
+    const nx = hit.pos[0] + hit.normal[0], ny = hit.pos[1] + hit.normal[1], nz = hit.pos[2] + hit.normal[2];
+    if (tryIgniteNetherPortal(nx, ny, nz)) return;
+  }
+  if (slot.item === 'bucket') {
+    if (targetBlock === BLOCK.WATER) { setBlock(hit.pos[0], hit.pos[1], hit.pos[2], BLOCK.AIR); slot.item = 'water_bucket'; renderHotbar(); return; }
+    else if (targetBlock === BLOCK.LAVA) { setBlock(hit.pos[0], hit.pos[1], hit.pos[2], BLOCK.AIR); slot.item = 'lava_bucket'; renderHotbar(); return; }
+  }
+  if (slot.item === 'water_bucket') {
+    setBlock(hit.pos[0]+hit.normal[0], hit.pos[1]+hit.normal[1], hit.pos[2]+hit.normal[2], BLOCK.WATER);
+    slot.item = 'bucket'; renderHotbar(); return;
+  }
+  if (slot.item === 'lava_bucket') {
+    setBlock(hit.pos[0]+hit.normal[0], hit.pos[1]+hit.normal[1], hit.pos[2]+hit.normal[2], BLOCK.LAVA);
+    slot.item = 'bucket'; renderHotbar(); return;
+  }
+  placeBlock(hit);
+}
+
+function tryIgniteNetherPortal(x, y, z) {
+  if (getBlock(x-1,y,z)===BLOCK.OBSIDIAN || getBlock(x+1,y,z)===BLOCK.OBSIDIAN || getBlock(x,y,z-1)===BLOCK.OBSIDIAN || getBlock(x,y,z+1)===BLOCK.OBSIDIAN) {
+    setBlock(x, y, z, BLOCK.PORTAL); setBlock(x, y+1, z, BLOCK.PORTAL); setBlock(x, y+2, z, BLOCK.PORTAL);
+    return true;
+  }
+  return false;
+}
+
+function triggerSleep() {
+  const overlay = document.getElementById('sleep-overlay'); overlay.style.opacity = '1';
+  setTimeout(() => {
+    gameTime = 75;
+    mobs.filter(m => !['cow','sheep','chicken','villager','iron_golem'].includes(m.type)).forEach(m => scene.remove(m.mesh));
+    player.health = 100;
+    document.getElementById('health-bar-fill').style.width = '100%';
+    document.getElementById('hp-val').textContent = '100/100';
+    overlay.style.opacity = '0';
+  }, 1200);
+}
+
+function placeBlock(hit) {
+  const slot = hotbar[selectedSlot];
+  if (!slot.item || slot.count <= 0) return;
+
+  const bMap = {
+    stone: BLOCK.STONE, dirt: BLOCK.DIRT, wood: BLOCK.WOOD, planks: BLOCK.PLANKS, wool: BLOCK.WOOL, sand: BLOCK.SAND,
+    cactus: BLOCK.CACTUS, leaves: BLOCK.LEAVES, glass: BLOCK.GLASS, furnace: BLOCK.FURNACE, bed: BLOCK.BED,
+    obsidian: BLOCK.OBSIDIAN, end_stone: BLOCK.END_STONE, end_portal_frame: BLOCK.END_PORTAL_FRAME,
+    cobblestone: BLOCK.COBBLESTONE, crafting_table: BLOCK.CRAFTING_TABLE, chest: BLOCK.CHEST,
+    brewing_stand: BLOCK.BREWING_STAND, enchanting_table: BLOCK.ENCHANTING_TABLE,
+    netherrack: BLOCK.NETHERRACK, crimson_nylium: BLOCK.CRIMSON_NYLIUM, crimson_stem: BLOCK.CRIMSON_STEM,
+    wart_block: BLOCK.WART_BLOCK, warped_nylium: BLOCK.WARPED_NYLIUM, warped_stem: BLOCK.WARPED_STEM,
+    warped_wart: BLOCK.WARPED_WART, soul_sand: BLOCK.SOUL_SAND, bone_block: BLOCK.BONE_BLOCK,
+    basalt: BLOCK.BASALT, blackstone: BLOCK.BLACKSTONE, gilded_blackstone: BLOCK.GILDED_BLACKSTONE,
+    magma_block: BLOCK.MAGMA_BLOCK, glowstone: BLOCK.GLOWSTONE, nether_brick: BLOCK.NETHER_BRICK
+  };
+
+  if (bMap[slot.item] !== undefined) {
+    const nx = hit.pos[0] + hit.normal[0], ny = hit.pos[1] + hit.normal[1], nz = hit.pos[2] + hit.normal[2];
+    const testBox = new THREE.Box3(new THREE.Vector3(nx, ny, nz), new THREE.Vector3(nx + 1, ny + 1, nz + 1));
+    const pBox = new THREE.Box3(new THREE.Vector3(player.pos.x - player.width/2, player.pos.y - getPlayerHeight(), player.pos.z - player.width/2), new THREE.Vector3(player.pos.x + player.width/2, player.pos.y, player.pos.z + player.width/2));
+    if (testBox.intersectsBox(pBox)) return;
+
+    setBlock(nx, ny, nz, bMap[slot.item]);
+    if (bMap[slot.item] === BLOCK.CHEST) {
+      const placedKey = `${currentDimension}:${nx},${ny},${nz}`;
+      chestStorageMap.set(placedKey, Array(27).fill(null).map(() => ({ item: null, count: 0, enchant: null })));
+    }
+    if (!isCreativeMode) { slot.count--; if (slot.count <= 0) { slot.item = null; slot.enchant = null; } renderHotbar(); }
+  }
+}
+
+function handleMining(dt) {
+  if (!isMining) return;
+  const eyePos = getEyeOrigin();
+  const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
+  const hit = raycastVoxel(eyePos, forward);
+  if (hit.hit) {
+    const [x, y, z] = hit.pos, bId = getBlock(x, y, z);
+    if ([BLOCK.WATER, BLOCK.LAVA, BLOCK.PORTAL, BLOCK.BEDROCK, BLOCK.END_PORTAL_FRAME].includes(bId)) { progContainer.style.display = 'none'; return; }
+    const heldSlot = hotbar[selectedSlot];
+    const curTool = heldSlot.item;
+    if (isCreativeMode) {
+      if (bId === BLOCK.HEALING_CRYSTAL) breakHealingCrystal(x, y, z);
+      setBlock(x, y, z, BLOCK.AIR); progContainer.style.display = 'none'; return;
+    }
+    if (!miningTarget || miningTarget[0]!==x || miningTarget[1]!==y || miningTarget[2]!==z) { miningTarget = [x, y, z]; miningProgress = 0; }
+    const def = BLOCK_DEFS[bId] || { hardness: 1.0, minTier: 0, drop: 'dirt' };
+    const toolInfo = TOOL_TIERS[curTool] || { tier: 0, speed: 1.0 };
+    const effMult = (heldSlot.enchant && heldSlot.enchant.type === 'efficiency') ? 2.5 : 1.0;
+
+    miningProgress += (dt / def.hardness) * toolInfo.speed * effMult;
+    progContainer.style.display = 'block'; progFill.style.width = Math.min(100, miningProgress * 100) + '%';
+    if (miningProgress >= 1.0) {
+      if (bId === BLOCK.HEALING_CRYSTAL) breakHealingCrystal(x, y, z);
+      setBlock(x, y, z, BLOCK.AIR); progContainer.style.display = 'none'; miningProgress = 0; miningTarget = null;
+      if (toolInfo.tier >= def.minTier && def.drop) {
+        const dropCount = (heldSlot.enchant && heldSlot.enchant.type === 'fortune' && ['diamond','iron_ingot','coal','gold_ingot','nether_wart','glowstone_dust'].includes(def.drop)) ? 3 : 1;
+        for (let d = 0; d < dropCount; d++) spawnDrop(x, y, z, def.drop);
+      }
+    }
+  } else { progContainer.style.display = 'none'; miningProgress = 0; miningTarget = null; }
+}
+
+// --- 12. MAIN LOOP ---
+let prevTime = performance.now(), recordTickTimer = 0, starvationTimer = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now(), dt = Math.min((now - prevTime) / 1000, 0.05);
+  prevTime = now;
+
+  // STATIC OVERVIEW CAMERA DURING ENDER DRAGON REPLAY
+  if (isReplaying) {
+    if (endFightRecording.length > 0 && replayIndex < endFightRecording.length) {
+      const snap = endFightRecording[replayIndex];
+      // Static elevated vantage point overlooking the entire End Island
+      camera.position.set(0, 42, 46);
+      camera.lookAt(0, 12, 0);
+      steveMesh.visible = true;
+      steveMesh.position.set(snap.camPos.x, snap.camPos.y - 1.75, snap.camPos.z);
+      if (enderDragon) enderDragon.pos.copy(snap.dragonPos);
+      document.getElementById('replay-frame-text').textContent = `${replayIndex}/${endFightRecording.length}`;
+      replayIndex++;
+    } else {
+      steveMesh.visible = isThirdPerson;
+      skipReplay();
+    }
+    renderer.render(scene, camera); return;
+  }
+
+  updateDayNight(dt); updateReload(dt); updateEffects(dt);
+  if (isMouseDown && isLocked && !isInventoryOpen && !isFurnaceOpen && !isTradeOpen && !isChestOpen && !isBrewingOpen && !isEnchantOpen) {
+    const held = hotbar[selectedSlot].item;
+    if (GUN_STATS[held] && GUN_STATS[held].auto) fireGun(held);
+  }
+
+  if (isLocked && !isInventoryOpen && !isFurnaceOpen && !isTradeOpen && !isChestOpen && !isBrewingOpen && !isEnchantOpen) {
+    player.isSprinting = (!!keys['ShiftLeft'] || !!keys['ShiftRight']) && (player.hunger > 3.0 || isCreativeMode);
+    player.isCrouching = !!keys['KeyC'];
+    const swiftMult = activeEffects.swiftness ? 1.45 : 1.0;
+    let speed = (player.isInWater ? 3.6 : (player.isSprinting && !player.isCrouching) ? 8.5 : player.isCrouching ? 2.8 : 5.2) * swiftMult;
+    camera.fov = THREE.MathUtils.lerp(camera.fov, isAimingDownSights ? 25 : (player.isSprinting ? 85 : 75), 14 * dt);
+    camera.updateProjectionMatrix();
+
+    const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+    const side = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    const moveDir = new THREE.Vector3();
+    if (keys['KeyW']) moveDir.add(forward); if (keys['KeyS']) moveDir.sub(forward);
+    if (keys['KeyD']) moveDir.add(side); if (keys['KeyA']) moveDir.sub(side);
+    if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+    player.vel.x = moveDir.x * speed; player.vel.z = moveDir.z * speed;
+
+    // Sprinting costs 0.5 saturation per second; walking costs 0
+    if (player.isSprinting && moveDir.lengthSq() > 0 && !isCreativeMode) {
+      spendSaturation(0.5 * dt);
+    }
+
+    if (!isCreativeMode && !player.isInWater) { player.vel.y -= 24 * dt; player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt); }
+    resolvePlayerMovement(dt); handleMining(dt); updateWorldChunks(player.pos.x, player.pos.z);
+  }
+
+  if (dmgBannerTimer > 0) {
+    dmgBannerTimer -= dt;
+    if (dmgBannerTimer <= 0) {
+      const el = document.getElementById('hud-dmg-source');
+      if (el) el.style.display = 'none';
+    }
+  }
+
+  // Starvation damage: 10 HP every second when hunger hits 0
+  if (!isCreativeMode && player.hunger <= 0) {
+    starvationTimer += dt;
+    if (starvationTimer >= 1.0) {
+      starvationTimer -= 1.0;
+      damagePlayer(10, null, false, 'Starvation (0 Hunger)');
+    }
+  } else {
+    starvationTimer = 0;
+  }
+
+  // Natural regeneration only when hunger >= 8.0
+  player.timeSinceDamaged += dt;
+  if (player.timeSinceDamaged > 4.0 && player.health < 100 && player.hunger >= 8.0 && !isCreativeMode) {
+    player.health = Math.min(100, player.health + 4.0 * dt);
+    spendSaturation(0.35 * dt);
+    document.getElementById('health-bar-fill').style.width = player.health + '%';
+    document.getElementById('hp-val').textContent = `${Math.ceil(player.health)}/100`;
+  }
+
+  if (isRecordingEndFight && enderDragon) {
+    recordTickTimer += dt;
+    if (recordTickTimer > 0.08) { recordTickTimer = 0; endFightRecording.push({ camPos: player.pos.clone(), dragonPos: enderDragon.pos.clone() }); }
+  }
+
+  updateDrops(dt, player.pos); updateBullets(dt); updateFireballs(dt); updateEnderPearls(dt);
+
+  // Camera & Third-Person Steve Positioning [P]
+  const eyePos = getEyeOrigin();
+  steveMesh.position.set(player.pos.x, player.pos.y - getPlayerHeight(), player.pos.z);
+  steveMesh.rotation.y = player.yaw;
+
+  if (isThirdPerson) {
+    const camOffset = new THREE.Vector3(0, 0.4, 4.2).applyEuler(new THREE.Euler(player.pitch * 0.5, player.yaw, 0, 'YXZ'));
+    camera.position.copy(eyePos).add(camOffset);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  } else {
+    camera.position.copy(eyePos);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  }
+
+  document.getElementById('hud-coords').textContent = `${player.pos.x.toFixed(1)}, ${player.pos.y.toFixed(1)}, ${player.pos.z.toFixed(1)}`;
+  document.getElementById('hud-biome').textContent = getBiome(player.pos.x, player.pos.z);
+  updateMobs(dt);
+  renderer.render(scene, camera);
+}
+
+renderHotbar(); renderAllGrids(); updateHungerHUD(); animate();
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
